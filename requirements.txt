@@ -1,0 +1,6 @@
+anthropic>=2.25
+fastmcp
+python-dotenv
+pydantic
+yara-python
+pytest

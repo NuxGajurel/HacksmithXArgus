@@ -1,0 +1,24 @@
+{
+  "name": "argus-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "local": "next start -H 127.0.0.1 -p 3000",
+    "sync": "node tools/sync.mjs && py tools/demo.py",
+    "test": "node --test test/*.test.mjs",
+    "keys": "node tools/keys.mjs",
+    "connect": "node --env-file=.env.local tools/connect.mjs"
+  },
+  "dependencies": {
+    "@clerk/backend": "3.41.0",
+    "@clerk/nextjs": "7.15.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

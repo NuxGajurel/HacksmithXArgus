@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARGUS</title>
+<meta name="description" content="Checks your Windows PC for break-ins and viruses, explains what it finds in plain words, and fixes it when you say yes.">
+<script src="/argus-web.js"></script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23181715%22/%3E%3Cpath%20d%3D%22M3%2016Q16%201%2029%2016Q16%2031%203%2016Z%22%20fill%3D%22%23f6c500%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225.5%22%20fill%3D%22%23181715%22/%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2214%22%20r%3D%221.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<script src="/argus-theme.js"></script>
+<style>
+@font-face{font-family:Geist;src:url(/vendor/Geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--stage:#f4f4f3;--ink:#121212;--dim:#62646a;--line:#e3e3e2;--acc:#f6c500;--on:#121212;--soft:#f4f4f3;--path:#121212;
+--CONFIRMED:#b0261c;--LIKELY:#8c4a00;--UNCERTAIN:#5c5852;--REJECTED:#6b665f;--shell:#fbfaf8;--ok:#23784a;--idle:#c9cac8;--screen:#201f1c;--eye:#f6c500}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f0f10;--panel:#161618;--stage:#1a1a1c;--ink:#f4f4f3;--dim:#a3a5ab;--line:#2c2c2f;--acc:#f6c500;--on:#121212;--soft:#1f1f22;--path:#f6c500;
+--CONFIRMED:#ff7563;--LIKELY:#f39a4a;--UNCERTAIN:#bdb6aa;--REJECTED:#a09a8f;--shell:#e9e5dd;--ok:#5fc48c;--idle:#55565b;--screen:#181715;--eye:#f6c500}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Geist,"Segoe UI","Nirmala UI",system-ui,sans-serif}
+h1{font-size:30px;line-height:1.2;font-weight:600;margin:0;letter-spacing:-.025em}h2{font-size:18px;font-weight:650;margin:0 0 4px}
+button,select,input,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 17px;max-width:100%}form input:not([type=checkbox]){border-radius:10px}
+.btn{display:inline-block;text-decoration:none}button{cursor:pointer}button:hover:not(:disabled),.btn:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+.main{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:500}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}a{color:var(--ink)}
+.dim{color:var(--dim);font-size:13.5px;margin:0}.row{display:flex;flex-wrap:wrap;gap:10px}
+#drag{position:fixed;inset:0 0 auto;height:72px;background:var(--bg);z-index:5}.desk #drag{-webkit-app-region:drag}
+nav{display:flex;align-items:center;gap:2px;padding:6px 8px 6px 14px;background:var(--bg);border:1px solid var(--line);border-radius:999px;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:6;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none;white-space:nowrap;-webkit-app-region:no-drag}
+#brand{display:flex;flex:none;margin-right:8px}#brand svg{width:28px;height:28px}
+nav button,nav .btn{flex:none;background:none;border-color:transparent;padding:7px 14px}nav button:hover:not(:disabled){background:var(--soft);border-color:transparent}nav .btn{background:var(--ink);margin-left:6px}
+nav [aria-current=page]{background:var(--soft);font-weight:500}
+#body{position:fixed;inset:72px 0 0;overflow-y:auto;scrollbar-gutter:stable both-edges;scrollbar-width:thin;scrollbar-color:var(--line) transparent;display:flex;flex-direction:column;align-items:center;padding-bottom:56px}
+#body>*{flex:none;width:calc(100% - 48px);max-width:1000px}.v-home #body>*,#body>.page,body:not(.v-cases) #update{max-width:760px}
+.v-home .cases-only,.v-cases .home-only,.v-activity .live,.v-plan .live,.v-settings .live,body:not(.v-activity) #activity,body:not(.v-plan) #plan,body:not(.v-settings) #settings{display:none!important}
+.card{border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}.card>*{padding:14px 20px!important;border-bottom:1px solid var(--line)}.card>:last-child{border-bottom:0!important}
+.page{padding-top:28px}.page>h1+.dim{margin-top:6px}.page h2{margin-top:32px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:20px 0 16px}header h1{margin-right:8px}#status{margin-left:auto;color:var(--dim);font-size:13.5px}
+#stage{position:relative;height:380px;background:var(--stage);border-radius:20px;overflow:hidden}.v-home #stage{height:370px;max-width:1000px;background:none;border-radius:0}
+#stage canvas{position:absolute;inset:0;display:block;cursor:grab;touch-action:pan-y}
+#hi{position:absolute;left:12px;bottom:12px;z-index:3}#hi:not(:focus-visible){opacity:0;pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;padding:5px 13px;font-size:13px;line-height:1.35;text-align:center;border-radius:12px;white-space:nowrap;background:var(--panel);border-color:var(--line);color:var(--ink)}
+.tag b{display:block;font-weight:600}.tag span{font-size:12.5px;color:var(--v)}.tag.on{background:var(--ink);border-color:var(--ink);color:var(--bg);z-index:2}.tag.on span{color:inherit}
+#hero{text-align:center;margin-top:8px}#hero h1{font-size:34px;line-height:1.15;letter-spacing:-.035em;text-wrap:balance}#hero p{margin:8px auto 0;max-width:52ch;text-wrap:balance;color:var(--dim)}
+#do{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}#do button{padding:10px 22px}
+#talk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;padding:10px 12px 10px 20px;background:var(--soft);border-radius:20px}.v-home #talk{margin-top:28px}
+#talk button{padding:6px 14px;font-size:14px}#cap{flex:1 1 280px;margin:0;min-height:48px;display:flex;align-items:center}
+#cap .w{color:var(--dim)}#cap .said{color:var(--ink)}#cap .cur{background:var(--acc);color:var(--on);box-shadow:0 0 0 3px var(--acc);border-radius:1px}
+#phases{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:16px 0 0;list-style:none;font-size:13.5px;color:var(--dim)}
+#phases li{padding:2px 0;border-bottom:2px solid var(--line)}#phases .done{border-color:var(--acc)}#phases .now{border-color:var(--acc);color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;padding-top:32px}
+.head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.step{list-style:none;padding:14px 16px!important;margin:0 0 8px!important;background:var(--panel);border:1px solid var(--line);border-radius:12px}.step.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.step label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;overflow-wrap:anywhere}input[type=checkbox]{width:18px;height:18px;margin:3px 0 0;padding:0;flex:none;accent-color:var(--ink)}.step>div,.step details{margin:4px 0 0 28px}
+.step.done label{color:var(--dim)}.cmd{display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px}.cmd pre{flex:1;margin:0;padding:8px 10px;background:var(--soft);border-radius:8px;min-width:0;overflow-wrap:anywhere}.cmd button{padding:4px 10px;font-size:13px}
+#solve ol{margin:10px 0 28px;padding-left:24px}#solve ol.steps{padding:0}#solve li{margin-bottom:10px;padding-left:4px}
+.f{display:block;width:100%;text-align:left;padding:14px 18px;border-radius:12px;overflow-wrap:anywhere}.f[aria-expanded=true]{border-color:var(--ink)}
+.f b{display:block;font-weight:600;font-size:15.5px}.v{font-weight:600;font-size:13.5px}
+.fw{margin-bottom:10px}.ev{margin:6px 0 14px 16px;padding:10px 14px;background:var(--soft);border-radius:10px;overflow-wrap:anywhere}.ev>*+*{margin-top:8px}
+#trail{margin-top:32px;order:2}#trail>summary{text-decoration:none;font-size:18px;font-weight:600;color:var(--ink)}
+.e{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.mono,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px}pre{white-space:pre-wrap;margin:8px 0 0;max-height:240px;overflow:auto}
+summary{cursor:pointer;color:var(--ink);text-decoration:underline;font-size:13.5px}
+dialog{width:min(720px,92vw);max-height:86vh;padding:28px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;scrollbar-width:thin}dialog::backdrop{background:#0009}dialog pre{max-height:62vh}
+textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;resize:vertical}
+fieldset{border:0;padding:0;margin:6px 0 0;width:100%;min-width:0}legend{font-weight:600;padding:0;margin-bottom:6px}#signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+form #signs label{display:flex;gap:10px;align-items:flex-start;margin:0;padding:9px 12px;font-weight:400;border:1px solid var(--line);border-radius:10px;cursor:pointer}#signs label:has(:checked){border-color:var(--ink);background:var(--soft)}
+#l-none{margin-bottom:8px}#tech{width:100%}.tech{display:grid;gap:8px;justify-items:start;padding:10px 0}.said-by{margin:10px 0;padding:10px 14px;background:var(--soft);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:grid;gap:8px;justify-items:start}form label{font-weight:600;margin-top:6px}form input{background:var(--bg)}#err{color:var(--CONFIRMED);margin:0}
+#act{padding-top:36px}.v-cases #act{padding-top:32px}#act h2{margin-top:32px}#act h2:first-child{margin-top:0}#act .row{margin:12px 0}
+.chk{display:grid;grid-template-columns:116px minmax(0,1fr) auto;gap:2px 16px;align-items:center;overflow-wrap:anywhere}
+.chk>span{font-size:13.5px;color:var(--dim)}.chk.alert>span{color:var(--CONFIRMED);font-weight:600}.chk.look>span{color:var(--LIKELY);font-weight:600}.chk b,.set b{display:block;font-weight:600}.chk div{color:var(--dim)}.chk b,.chk a{color:var(--ink)}
+.chk{transition:background .15s}.chk.lit{background:var(--soft)}.chk.ok>span{color:var(--ok)}.fine>summary{text-decoration:none;font-size:15px}.fine>summary span{color:var(--dim)}.fine .chk{padding:12px 0 0}
+#act ul{margin:6px 0;padding-left:20px}#act li.alert{font-weight:600}#fixl{display:grid;gap:8px;width:100%}form #fixl label{display:flex;gap:10px;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.undo{display:flex;gap:12px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+#justscan{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%;padding-bottom:14px;border-bottom:1px solid var(--line)}#justscan span{flex:1 1 240px}
+#mic[aria-pressed=true],#dict[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.card.tab{overflow-x:auto}table{width:100%;border-collapse:collapse;padding:0!important}th,td{text-align:left;vertical-align:top;padding:12px 20px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}tr:last-child td{border-bottom:0}th{font-weight:500;font-size:13.5px;color:var(--dim)}td.t{white-space:nowrap;color:var(--dim);font-variant-numeric:tabular-nums}
+#plans td:not(:first-child),#plans th:not(:first-child){width:110px}#plans th.mine{color:var(--ink);font-weight:600}.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center}.set p{margin:0}
+#update{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:8px;padding:14px 14px 14px 20px;border:1px solid var(--ink);border-radius:16px}#update[hidden]{display:none}#update>div{flex:1 1 300px}#update ul{margin:4px 0 0;padding-left:18px;color:var(--dim)}#update progress{width:100%;height:6px;margin-top:8px;accent-color:var(--ink)}
+@media(max-width:1020px){.desk nav{left:16px;transform:none;max-width:calc(100vw - 170px)}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){#body>*{width:calc(100% - 32px)}#hero h1{font-size:28px}#stage{height:300px}.v-home #stage{height:240px}#status{margin-left:0}.chk{grid-template-columns:1fr}th,td{padding:10px 12px}}
+</style></head><body class="v-home"><div id="drag"></div>
+<nav aria-label="Main"><div id="brand"><svg viewBox="0 0 32 32" role="img" aria-label="ARGUS"><rect width="32" height="32" rx="7" fill="#181715"/><path d="M3 16Q16 1 29 16Q16 31 3 16Z" fill="#f6c500"/><circle cx="16" cy="16" r="5.5" fill="#181715"/><circle cx="18" cy="14" r="1.7" fill="#fff"/></svg></div>
+<button data-go="home">This computer</button><button data-go="cases">Cases</button><button data-go="activity">Activity</button><button data-go="plan" class="desk-only" hidden>Plan</button><button data-go="settings">Settings</button><a id="about" class="btn main" href="/" target="_top" hidden>Get the app</a></nav>
+<div id="body">
+<section id="update" aria-label="Update" hidden></section>
+<header class="live cases-only"><h1>Cases</h1><select id="case" aria-label="Case"></select><button id="new" class="main">New case</button><button id="run">Run investigation</button><button id="rep" disabled>Open report</button><button id="pdf" class="desk-only" hidden>Save as PDF</button><span id="status" role="status"></span></header>
+<div id="stage" class="live"><button id="hi">Say hi to ARGUS</button><div id="labels"></div></div>
+<div id="hero" class="live home-only"><h1 id="verdict"></h1><p id="when"></p></div><div id="do" class="live home-only"></div>
+<div id="talk" class="live"><p id="cap"></p><button id="say" disabled>Explain this case</button><button id="voice" aria-pressed="true">Voice on</button><button id="mic" aria-pressed="false">Speak a command</button></div>
+<ol id="phases" class="live cases-only" aria-label="Investigation phases"></ol>
+<section id="act" class="live" aria-label="What ARGUS is doing"></section>
+<section id="activity" class="page"><h1>Activity</h1><p class="dim">Everything ARGUS has done on this computer, newest first.</p><div id="acts"></div></section>
+<section id="plan" class="page"><h1>Plan</h1><p class="dim" id="planp"></p><div id="plans"></div><h2>Account</h2><div id="acct"></div></section>
+<section id="settings" class="page"><h1>Settings</h1><div id="sets"></div></section>
+<main class="live cases-only"><section id="solve" aria-label="Answer"></section>
+<section><h2>Findings</h2><p class="dim" style="margin-bottom:12px">Select one to see the evidence behind it.</p><div id="findings"></div></section></main>
+<details id="trail" class="live cases-only"><summary>Audit trail</summary><p class="dim" id="brain" style="margin-top:8px"></p><div id="trace"></div></details>
+</div>
+<dialog id="up" aria-labelledby="upt"><form id="upf"><h2 id="upt">New case</h2>
+<div id="justscan"><button type="button" id="scanme" class="main">Scan this computer</button><span class="dim">No typing needed. ARGUS checks it and runs a virus scan. Nothing is changed until you say so, except that confirmed viruses are blocked.</span></div>
+<p class="dim">Or tell me what you noticed:</p>
+<label for="lang" class="dim">Language / भाषा / Kieli</label><select id="lang"></select>
+<label for="tell" id="l-ask"></label><textarea id="tell" rows="4" maxlength="4000" dir="auto"></textarea><button type="button" id="dict" aria-pressed="false">Speak instead of typing</button><p class="dim" id="l-secret"></p>
+<fieldset><legend id="l-tick"></legend><p class="dim" id="l-none" role="status" hidden></p><div id="signs"></div></fieldset>
+<label for="wh" id="l-when"></label><input id="wh" type="datetime-local">
+<label for="cn">Case name</label><input id="cn" required maxlength="60">
+<details id="tech"><summary>I have technical files (optional)</summary><div class="tech">
+<label for="fs">Evidence files</label><input id="fs" type="file" multiple>
+<p class="dim">Choose files or drop them on the button. A ZIP works too. Add any of these, up to 20 MB in total: event log (JSON lines), processes, network connections, file records and threat list (CSV). ARGUS recognises each file by its columns. <a href="/api/sample" download="argus-sample-evidence.zip">Download sample evidence</a></p><button type="button" id="demo">Use sample evidence</button></div></details>
+<label style="display:flex;gap:10px;font-weight:400"><input id="chk" type="checkbox" checked style="width:18px;height:18px;flex:none">Check this computer as soon as I file. It only looks, and the results stay on this computer.</label>
+<p class="dim">If Claude is connected, what you add here is sent to the Anthropic API for review.</p>
+<p id="err" role="alert"></p><div class="row"><button type="submit" id="go" class="main"></button><button type="button" id="cancel">Cancel</button></div></form></dialog>
+<dialog id="fixd" aria-labelledby="fixt"><form id="fixf"><h2 id="fixt">Fix it for me</h2><p class="dim">ARGUS makes these changes on this computer, then checks again. Tick what you want fixed.</p><div id="fixl"></div><p class="dim" id="fixn"></p><div class="row"><button type="submit" id="fixgo" class="main">Fix now</button><button type="button" id="fixc">Cancel</button></div></form></dialog>
+<dialog id="deld" aria-labelledby="delt"><form id="delf"><h2 id="delt">Delete it for good?</h2><p>I blocked this, so it can't run any more:</p><div id="dell"></div><p class="dim">Deleting can't be undone. If you're not sure, keep it blocked. You can put it back or delete it later.</p><div class="row"><button type="submit" class="main">Yes, delete it</button><button type="button" id="delc" autofocus>Keep it blocked</button></div></form></dialog>
+<dialog id="dlg" aria-label="Report"><button id="close">Close</button><pre id="md"></pre></dialog>
+<script type="module" src="/argus-app.js"></script></body></html>

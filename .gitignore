@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# People's own cases and results. The demo case is made again at the first start.
+cases/
+.argus/
+
+# Made by tools
+__pycache__/
+.pytest_cache/
+.next/
+node_modules/
+dist/
+release/
+build/
+desktop/engine/
+.vercel/
+*.log
+
+# This computer's own settings
+.claude/
+.vscode/

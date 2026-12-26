@@ -1,0 +1,72 @@
+{
+  "name": "argus-desktop",
+  "productName": "ARGUS",
+  "version": "0.2.3",
+  "description": "Checks this computer for break-ins and viruses, and fixes what it finds.",
+  "author": "ARGUS",
+  "private": true,
+  "main": "dist/main.cjs",
+  "scripts": {
+    "bundle": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "start": "npm run bundle && electron .",
+    "pack": "npm run bundle && electron-builder --win dir",
+    "dist": "npm run bundle && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@clerk/electron": "0.1.31",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-store": "8.2.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "build": {
+    "appId": "app.argus.desktop",
+    "productName": "ARGUS",
+    "files": [
+      "dist/**",
+      "config.json",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "engine/argus-engine",
+        "to": "engine"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "protocols": [
+      {
+        "name": "ARGUS",
+        "schemes": [
+          "argus-app"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "dist/icon.png",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ARGUS-Setup-${version}.${ext}"
+    }
+  },
+  "type": "module",
+  "overrides": {
+    "tar": "^8.2.1",
+    "minimatch@^9": "^11.0.27",
+    "minimatch@^10": "^11.0.27",
+    "semver@~7.7.3": "^7.8.6",
+    "semver@7.7.4": "^7.8.6"
+  }
+}
