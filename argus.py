@@ -223,7 +223,8 @@ def propose(res):
         sus = c["pid"] in bad
         add(f"{c['process']} contacted {c['raddr']}:{c['rport']}", "T1071", f"PID {c['pid']}, {c['path']}, signer: {c['signer'] or 'none'}." if c["path"] else f"PID {c['pid']}. No process details were supplied.",
             ["netscan"] + (["process_tree"] if sus else []) + (["ioc_scan"] if c["raddr"] in ioc else []), "Legitimate software reaching its vendor.",
-            veto="" if sus or c["raddr"] in ioc or not c["signer"] else "Signed binary, normal parent, no IOC match: the benign explanation fits better.", subj=c["raddr"])
+            veto="" if sus or c["raddr"] in ioc or not c["signer"] else "Signed binary, normal parent, no IOC match: the benign explanation fits better.",
+            gap="" if sus or c["path"] or c["raddr"] in ioc else "No program details were supplied, so I can't tell what made this connection.", subj=c["raddr"])
         if sus:
             add(f"Data was exfiltrated to {c['raddr']}", "T1041", "Inferred from the outbound session.", ["netscan"], "The session may carry only command traffic.",
                 gap="A connection exists, but no byte counts or packet capture show data leaving.", subj=c["raddr"])

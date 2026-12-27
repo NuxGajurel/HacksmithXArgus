@@ -29,6 +29,37 @@ def test_rules_run():
     assert all(f["cites"] and set(f["cites"]) <= ids for f in d["findings"])
 
 
+def test_missing_evidence_never_accuses_the_innocent_program():
+    """Every combination of the five evidence files: a gap in the records is not a sign of guilt."""
+    src = argus.CASES / "DEMO-001/evidence"
+    files = sorted(p.name for p in src.iterdir())
+    assert len(files) == 5
+    for mask in range(1, 2 ** len(files)):
+        kept = [f for i, f in enumerate(files) if mask >> i & 1]
+        ev = argus.CASES / f"PART-{mask:02d}/evidence"
+        ev.mkdir(parents=True)
+        for f in kept:
+            (ev / f).write_bytes((src / f).read_bytes())
+        d = argus.investigate(f"PART-{mask:02d}")
+        assert d["status"] == "complete"
+        for f in d["findings"]:
+            if "198.51.100.20" in f["title"] or "NightlyBackup" in f["title"]:
+                assert f["verdict"] in ("REJECTED", "UNCERTAIN"), (kept, f["title"], f["verdict"])
+
+
+def test_unknown_program_is_uncertain_unless_the_address_is_a_known_threat():
+    (argus.CASES / "DEMO-001/evidence/processes.csv").unlink()
+    v = verdicts(argus.investigate("DEMO-001"))
+    assert v["Unknown process contacted 198.51.100.20:443"] == "UNCERTAIN"
+    assert v["Unknown process contacted 203.0.113.77:443"] == "CONFIRMED"
+
+
+def test_unsigned_program_is_still_suspicious():
+    p = argus.CASES / "DEMO-001/evidence/processes.csv"
+    p.write_text(p.read_text(encoding="utf-8").replace("--nightly,Northwind", "--nightly,"), encoding="utf-8")
+    assert verdicts(argus.investigate("DEMO-001"))["backup.exe contacted 198.51.100.20:443"] == "LIKELY"
+
+
 def test_write_guard():
     for p in (argus.CASES / "DEMO-001/evidence/x", argus.CASES / "../x"):
         with pytest.raises(PermissionError):
