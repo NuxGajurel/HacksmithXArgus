@@ -1,7 +1,7 @@
 {
   "name": "argus-desktop",
   "productName": "HACKSMITH",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Checks this computer for break-ins and viruses, and fixes what it finds.",
   "author": "HACKSMITH",
   "private": true,
