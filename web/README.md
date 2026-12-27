@@ -35,7 +35,7 @@ Start HACKSMITH (`py argus.py`), set `ARGUS_ENGINE` in `.env.local` to its addre
 
 ## Put it on Vercel
 
-**From GitHub:** import the repository, set **Root Directory** to `web`, and add the settings below before the first deployment.
+**From GitHub:** import the repository, leave **Root Directory** as it is, and add the settings below before the first deployment. `../vercel.json` tells Vercel to deploy only this folder. The Python engine is left out on purpose: it checks the computer it runs on, so on Vercel it would check Vercel's server.
 
 **From this folder:** `npm i -g vercel`, `vercel login`, `vercel link`, then:
 
