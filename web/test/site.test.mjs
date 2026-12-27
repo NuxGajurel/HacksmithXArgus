@@ -61,3 +61,9 @@ test("in public the download, also the app's updates, comes from the public link
     process.env.DOWNLOAD_URL = "http://evil.example/x.exe"; assert.equal(get().status, 404);
   } finally { delete process.env.DOWNLOAD_URL; }
 });
+test("sign-in works without a setting, and a broken setting can't switch it off", async () => {
+  const { frontendHost, publicKey } = await import("../lib/keys.mjs"), own = publicKey({}), other = `pk_test_${Buffer.from("a.clerk.accounts.dev$").toString("base64")}`;
+  assert.ok(frontendHost(own));
+  for (const bad of ["", "x", "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=" + own, `"${own}"`]) assert.equal(publicKey({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: bad }), own);
+  assert.equal(publicKey({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ` ${other}\n` }), other);
+});

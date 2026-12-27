@@ -2,13 +2,15 @@
 // It keeps no state and never receives scans, cases or evidence.
 import { createPrivateKey, sign } from "node:crypto";
 import { createClerkClient } from "@clerk/backend";
-import { frontendHost } from "./keys.mjs";
+import { publicKey } from "./keys.mjs";
 import { PLANS } from "./plans.mjs";
 
 const DAY = 86_400, APP = "argus-app://app";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-export const ready = env => !!(frontendHost(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && env.CLERK_SECRET_KEY && env.LICENSE_PRIVATE_KEY);
+// The names of the secret settings that are still empty. Licences need both; signing in on the site needs neither.
+export const missing = env => ["CLERK_SECRET_KEY", "LICENSE_PRIVATE_KEY"].filter(k => !env[k]);
+export const ready = env => !missing(env).length;
 
 export function signLicense(claims, privateKey) {
   const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
@@ -18,7 +20,7 @@ export function signLicense(claims, privateKey) {
 export function createIssuer(env) {
   if (!ready(env)) return async () => reply({ error: "Accounts aren't set up yet." }, 503);
   const key = createPrivateKey({ key: Buffer.from(env.LICENSE_PRIVATE_KEY, "base64"), format: "der", type: "pkcs8" });
-  const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY, publishableKey: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY });
+  const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY, publishableKey: publicKey(env) });
   return async request => {
     try {
       const state = await clerk.authenticateRequest(request, {
