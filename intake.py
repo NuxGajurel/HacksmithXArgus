@@ -16,7 +16,8 @@ COLUMNS = {
     "processes.csv": {"pid", "ppid", "name", "path", "cmdline", "signer"},
     "netconns.csv": {"pid", "laddr", "raddr", "rport", "state"},
     "files.csv": {"path", "sha256", "si_created", "fn_created"},
-    "iocs.csv": {"value", "label"}}
+    "iocs.csv": {"value", "label"},
+    "autostart.csv": {"kind", "name", "target", "signer", "created"}}
 EVENT_FIELDS = {4624: ("user", "ip"), 4625: ("user", "ip"), 7045: ("name", "target"), 4698: ("name", "target"), 1102: ()}
 MAX_BYTES = 20_000_000
 
@@ -103,7 +104,8 @@ def unpack(name, raw):
         raise Rejected(f"{name}: password-protected or unusual ZIP files cannot be read.")
 
 
-def create_case(cases, case, files, statement=None):
+def create_case(cases, case, files, statement=None, live=None):
+    """live: notes from HACKSMITH's own look at this computer. Uploads can't set it."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", case):
         raise Rejected("Use 1 to 40 letters, numbers, hyphens or underscores for the case name.")
     if (cases / case).exists():
@@ -116,6 +118,8 @@ def create_case(cases, case, files, statement=None):
                 raise Rejected(f"{name}: a second file of type {kind}. Upload one of each.")
             found[kind] = raw
     told = statement_bytes(statement) if statement else None
+    if live:
+        told = json.dumps({"text": "", "signs": [], "when": "", "live": live}, indent=1).encode()
     if told:
         found["statement.json"] = told
     if not set(found) - {"iocs.csv"}:

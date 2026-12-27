@@ -498,3 +498,75 @@ def test_folder_scan_passes_the_path_safely_and_scans_never_overlap(monkeypatch,
         a.folder("DEMO-001", [str(tmp_path / "missing")])
     monkeypatch.setattr(act, "BUSY", {("scan", "OTHER")})
     assert not a.start("DEMO-001", "fullscan")
+
+
+def pc(**more):
+    """What the collector returns on an ordinary computer."""
+    p = lambda pid, ppid, name, path, cmd="": {"pid": pid, "ppid": ppid, "name": name, "path": path, "cmdline": cmd, "started": "2026-12-20T10:00:00Z"}
+    base = {"missing": ["security"], "own": ["C:\\App\\HACKSMITH.exe"],
+            "processes": [p("4", "0", "System", ""), p("600", "4", "services.exe", "C:\\Windows\\System32\\services.exe"), p("900", "1", "chrome.exe", "C:\\Program Files\\Google\\chrome.exe"),
+                          p("950", "1", "HACKSMITH.exe", "C:\\App\\HACKSMITH.exe"), p("960", "1", "homemade.exe", "D:\\tools\\homemade.exe")],
+            "connections": [{"pid": i, "laddr": "10.0.0.2", "raddr": ip, "rport": "443", "state": "ESTABLISHED"} for i, ip in (("900", "8.8.8.8"), ("950", "8.8.4.4"), ("960", "9.9.9.9"), ("4", "1.1.1.1"))],
+            "events": [{"ts": "2026-12-19T10:00:00Z", "id": 7045, "name": "Updater", "target": "C:\\Program Files\\U\\u.exe", "exe": "C:\\Program Files\\U\\u.exe"}],
+            "autostart": [{"kind": "startup entry", "name": "Chat", "target": "C:\\Program Files\\Chat\\c.exe --token abc123", "exe": "C:\\Program Files\\Chat\\c.exe", "created": ""}],
+            "signers": {"C:\\Program Files\\Google\\chrome.exe": "Google LLC", "C:\\Program Files\\U\\u.exe": "U Inc", "C:\\Program Files\\Chat\\c.exe": "Chat Inc", "C:\\App\\HACKSMITH.exe": "", "D:\\tools\\homemade.exe": ""}}
+    for k, v in more.items():
+        base[k] = {**base[k], **v} if isinstance(v, dict) else base[k] + v
+    return base
+
+
+def look(monkeypatch, state):
+    import act
+    monkeypatch.setattr(act, "ps", lambda script, timeout, **env: json.dumps(CLEAN if script == act.SNAPSHOT else state))
+    monkeypatch.setattr(reasoning, "ask", lambda *a: pytest.fail("records of this computer must never be sent to Claude"))
+    monkeypatch.setenv("DAIR_BACKEND", "claude")
+    monkeypatch.setenv("REASON_BACKEND", "claude")
+    A = act.Actions(argus.CASES, argus.safe_write, argus.look_at_home)
+    argus.make_home()
+    A.look(argus.HOME)
+    d = A.load(argus.HOME)
+    return A, d, argus.trace_view(d["story"]), {i["label"]: i for i in d["check"]["items"]}
+
+
+def test_an_ordinary_computer_is_not_accused(monkeypatch):
+    A, d, t, items = look(monkeypatch, pc())
+    assert t["status"] == "complete" and t["integrity"] and items["Signs of a break-in"]["state"] == "ok"
+    assert [(f["title"], f["verdict"]) for f in t["findings"]] == [("homemade.exe is unsigned and online", "UNCERTAIN")]
+    assert any("administrator" in x for x in t["not_checked"]) and any("1 program" in x for x in t["not_checked"])
+    saved = "".join(p.read_text(encoding="utf-8") for p in (argus.CASES / d["story"] / "evidence").iterdir())
+    assert "abc123" not in saved  # keys on a command line are never stored
+
+
+def test_a_break_in_on_this_computer_is_found_and_can_be_fixed(monkeypatch):
+    import base64
+    bad, enc = "C:\\ProgramData\\upd\\svchelper.exe", base64.b64encode("Write-Output hello-from-a-test".encode("utf-16le")).decode()
+    P = lambda pid, name, path, cmd: {"pid": pid, "ppid": "600", "name": name, "path": path, "cmdline": cmd, "started": "2026-12-20T02:31:05Z"}
+    A, d, t, items = look(monkeypatch, pc(
+        processes=[P("2044", "svchelper.exe", bad, bad), P("3120", "powershell.exe", "C:\\Windows\\powershell.exe", f"powershell.exe -enc {enc}")],
+        connections=[{"pid": "2044", "laddr": "10.0.0.2", "raddr": "203.0.113.77", "rport": "443", "state": "ESTABLISHED"}],
+        events=[{"ts": "2026-12-20T02:31:02Z", "id": 7045, "name": "UpdHelper", "target": bad, "exe": bad}, {"ts": "2026-12-20T02:58:00Z", "id": 104, "user": "x", "log": "System"}], signers={bad: ""}))
+    v = verdicts(t)
+    for title in ("svchelper.exe is unsigned and online", "Suspicious service 'UpdHelper' was installed", "Hidden powershell.exe started by services.exe", "System event log was cleared"):
+        assert v[title] == "LIKELY"
+    assert "CONFIRMED" not in v.values() and items["Signs of a break-in"]["state"] == "alert"
+    assert [s["what"] for s in t["story"]][0] == "Suspicious service 'UpdHelper' was installed"  # told in the order it happened
+    assert any(f["args"].get("address") == "203.0.113.77" for i in items.values() for f in i["fixes"])
+    assert t["plan"][-1]["action"] == "Open This computer and press Check again."
+    assert "confirmed" not in json.dumps(d["check"]).lower()
+
+
+def test_an_unreadable_sign_in_log_is_not_a_clean_one():
+    import act, live
+    for script in (act.SNAPSHOT, live.COLLECT):
+        assert script.index("-LogName Security -MaxEvents 1") < script.index("Id=4625")
+
+
+def test_a_failed_investigation_still_shows_the_check(monkeypatch):
+    import act
+    monkeypatch.setattr(act, "ps", lambda script, timeout, **env: json.dumps(CLEAN) if script == act.SNAPSHOT else 1 / 0)
+    A = act.Actions(argus.CASES, argus.safe_write, argus.look_at_home)
+    argus.make_home()
+    A.look(argus.HOME)
+    d = A.load(argus.HOME)
+    assert d["check"]["items"] and d["story"] is None and any("couldn't investigate" in e["text"] for e in d["log"])
+    assert "Signs of a break-in" not in {i["label"] for i in d["check"]["items"]}

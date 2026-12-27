@@ -36,7 +36,8 @@ if(-not $env:ARGUS_LIGHT){
  if($m){$o.threats=@(Get-MpThreatDetection | Where-Object {$_.InitialDetectionTime -gt (Get-Date).AddDays(-30)} | ForEach-Object {@{name=[string](Get-MpThreat -ThreatID $_.ThreatID).ThreatName;handled=[bool]$_.ActionSuccess;at=$_.InitialDetectionTime.ToUniversalTime().ToString('s');files=@($_.Resources | Where-Object {$_ -like 'file:_*'} | ForEach-Object {[string]$_.Substring(6)})}})}
  $o.hosts=@(Get-Content (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts') | Where-Object {$_ -match '^\s*[0-9a-fA-F:.]+\s+\S' -and $_ -notmatch 'localhost|docker\.internal'} | ForEach-Object {[string]$_.Trim()})
  $o.services=@(Get-CimInstance Win32_Service | Where-Object {$_.StartMode -ne 'Disabled' -and $_.PathName -and $_.PathName -notmatch '(?i)^\W*C:\\(Windows|Program Files( \(x86\))?|ProgramData\\Microsoft)\\'} | ForEach-Object {@{name=[string]$_.Name;mode=[string]$_.StartMode}})
- try{$o.failed=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625;StartTime=(Get-Date).AddDays(-1)} -MaxEvents 500 -ErrorAction Stop).Count}
+ # Without permission Windows answers a filtered question with "nothing found", so read one event first.
+ try{Get-WinEvent -LogName Security -MaxEvents 1 -ErrorAction Stop | Out-Null; $o.failed=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625;StartTime=(Get-Date).AddDays(-1)} -MaxEvents 500 -ErrorAction Stop).Count}
  catch{$o.failed=if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){0}else{$null}}
  $net=@(Get-NetTCPConnection -State Established | Where-Object {$_.RemoteAddress -notmatch '^(127\.|::1|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fe80)'} | Select-Object -ExpandProperty OwningProcess -Unique)
  $roots=@($env:USERPROFILE,$env:PUBLIC,$env:TEMP,$env:ProgramData)
@@ -60,7 +61,7 @@ def ps(script, timeout, **env):
     return r.stdout.decode("utf-8", "replace")
 
 
-def judge(s, claims=(), fixed=()):
+def judge(s, claims=(), fixed=(), source="your evidence", signs=None):
     """Turn a snapshot into results. 'look' means unusual, not proven bad; 'unknown' means it could not be checked."""
     out, active = [], {f["id"] for f in fixed}
 
@@ -101,28 +102,34 @@ def judge(s, claims=(), fixed=()):
     add("Unknown programs using the internet", "look" if u else "ok", f"No valid signature: {', '.join(u[:5])}. Fine if you installed them." if u else "None found in the usual hiding places.", *[f for p in paths[:5] for f in (fixes.program(p), fixes.quarantine(p))])
     h = s.get("hosts") or []
     add("Website redirects", "look" if h else "ok", f"{len(h)} custom entries can redirect websites on this computer." if h else "No websites are being redirected.", fixes.make("hosts", "Remove the website redirects", lines=h) if h else None)
+    if signs is not None:  # what the investigation of this computer's own records found
+        done = {str(v).lower() for f in fixed for v in f["args"].values()}
+        left = [x["title"] for x in signs if x["verdict"] == "LIKELY" and x["technique"] and str(x["subject"]).lower() not in done]
+        unsure = sum(x["verdict"] == "UNCERTAIN" for x in signs)
+        add("Signs of a break-in", "alert" if left else "ok", f"{'; '.join(left[:3])}{f', and {len(left) - 3} more' if len(left) > 3 else ''}. This is likely, not certain." if left else
+            "None found in the records I could read." + (f" {unsure} small {'thing' if unsure == 1 else 'things'} couldn't be settled." if unsure else ""))
     for kind, subject in claims:
         fold = lambda names: next((x for x in names if x.lower() == subject.lower()), None)
         if kind == "T1070.006":
             f = fixes.quarantine(subject)
             if f:
-                add("File from your evidence", "alert", f"{subject} is on this computer.", f)
+                add(f"File from {source}", "alert", f"{subject} is on this computer.", f)
         elif kind == "T1071":
             f = fixes.address(subject)
             if f:
                 off = f["id"] in active
-                add("Address from your evidence", "ok" if off else "alert", f"{subject} is blocked on this computer." if off else f"{subject} was confirmed as suspicious and isn't blocked by HACKSMITH yet.", f)
+                add(f"Address from {source}", "ok" if off else "alert", f"{subject} is blocked on this computer." if off else f"{subject} looks suspicious and isn't blocked by HACKSMITH yet.", f)
         else:
             word, kindof, here = {"T1543.003": ("service", "service", fold([x["name"] for x in s.get("services") or []])),
                                   "T1053.005": ("scheduled task", "task", fold(s.get("tasks") or [])),
                                   "T1110": ("account", "account", fold(s.get("accounts") or []))}[kind]
             if here and here.lower() == (s.get("me") or "").lower():
-                add("Account from your evidence", "alert", f"{here} is the account you are using, so I won't switch it off. Change its password.")
+                add(f"Account from {source}", "alert", f"{here} is the account you are using, so I won't switch it off. Change its password.")
             elif here:
                 mode = {"mode": "Automatic" if any(x["name"] == here and x["mode"] == "Auto" for x in s["services"]) else "Manual"} if kindof == "service" else {}
-                add(f"{word.capitalize()} from your evidence", "alert", f"{here} is active on this computer.", fixes.make(kindof, f"Switch off the {word} {here}", name=here, **mode))
+                add(f"{word.capitalize()} from {source}", "alert", f"{here} is active on this computer.", fixes.make(kindof, f"Switch off the {word} {here}", name=here, **mode))
             else:
-                add(f"{word.capitalize()} from your evidence", "ok", f"{subject} isn't active on this computer.")
+                add(f"{word.capitalize()} from {source}", "ok", f"{subject} isn't active on this computer.")
     return sorted(out, key=lambda x: ["alert", "look", "unknown", "ok"].index(x["state"]))
 
 
@@ -137,8 +144,8 @@ def changes(old, new):
 
 
 class Actions:
-    def __init__(self, cases, write):
-        self.cases, self.write = cases, write
+    def __init__(self, cases, write, investigate=None):
+        self.cases, self.write, self.investigate = cases, write, investigate
 
     def load(self, case):
         p = self.cases / case / "reports" / "actions.json"
@@ -169,7 +176,7 @@ class Actions:
             self.save(case, "Started watching this computer.")
             threading.Thread(target=self.watch, args=(case, quit), daemon=True).start()
             return True
-        job = {"check": self.check, "scan": self.scan, "fullscan": self.fullscan, "folder": self.folder, "fix": self.fix, "undo": self.undo, "delete": self.delete}.get(kind)
+        job = {"check": self.look, "scan": self.scan, "fullscan": self.fullscan, "folder": self.folder, "fix": self.fix, "undo": self.undo, "delete": self.delete}.get(kind)
         with LOCK:
             if not job or (kind, case) in BUSY or kind in SCANS and any(k in SCANS for k, _ in BUSY) or kind in ("fix", "undo", "delete") and BUSY & {(k, case) for k in ("fix", "undo", "delete")}:
                 return False
@@ -187,13 +194,30 @@ class Actions:
             with LOCK:
                 BUSY.discard((kind, case))
 
-    def check(self, case, _=None):
-        p, claims = self.cases / case / "reports" / "trace.json", []
+    def look(self, case, _=None):
+        """The check, and at the same time an investigation of this computer's own records."""
+        def investigate():
+            try:
+                name = self.investigate and self.investigate(case)
+                if name:
+                    self.save(case, f"Investigated this computer's records. The evidence is in case {name}.", story=name)
+            except Exception:
+                self.save(case, "I couldn't investigate this computer's records. The other checks still ran.", True, story=None)
+        t = threading.Thread(target=investigate, daemon=True)
+        t.start()
+        return self.check(case, first=t.join)
+
+    def check(self, case, _=None, first=None):
+        snap = json.loads(ps(SNAPSHOT, 90))
+        if first:
+            first()
+        told = self.load(case).get("story")
+        p, claims, signs = self.cases / (told or case) / "reports" / "trace.json", [], None
         if p.exists():
+            signs = json.loads(p.read_text(encoding="utf-8")).get("findings", []) if told else None
             claims = list(dict.fromkeys((f["technique"], f["subject"]) for f in json.loads(p.read_text(encoding="utf-8")).get("findings", [])
                                         if f["verdict"] in ("CONFIRMED", "LIKELY") and f.get("subject") and f["technique"] in ("T1071", "T1543.003", "T1053.005", "T1110", "T1070.006")))
-        snap = json.loads(ps(SNAPSHOT, 90))
-        items = judge(snap, claims, self.load(case).get("fixed", []))
+        items = judge(snap, claims, self.load(case).get("fixed", []), "this computer's records" if told else "your evidence", signs)
         n = sum(i["state"] in ("alert", "look") for i in items)
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.save(case, f"Checked this computer: {n} of {len(items)} results need a look." if n else "Checked this computer: nothing suspicious found.", check={"at": now, "items": items},
@@ -236,7 +260,7 @@ class Actions:
                 self.save(case, f"Fixed: {'; '.join(f['label'] for f in done)}.", say=True, fixed=kept + [{**f, "at": now} for f in done])
             if failed:
                 self.save(case, f"Not fixed: {'; '.join(f['label'] for f in failed)}. Windows refused, or permission wasn't given.", True)
-        self.check(case)
+        self.look(case)
 
     def undo(self, case, ids):
         picked = [f for f in self.load(case).get("fixed", []) if f["id"] in (ids or []) and f["undo"]]

@@ -17,6 +17,7 @@ import yara
 import act
 import hear
 import intake
+import live
 import reasoning
 import signs
 
@@ -120,7 +121,7 @@ def netscan(ev):
 
 
 def persistence(ev):
-    out = [{"ts": e["ts"], "type": "service" if e["id"] == 7045 else "scheduled task", "name": e["name"], "target": e["target"]}
+    out = [{"ts": e["ts"], "type": "service" if e["id"] == 7045 else "scheduled task", "name": e["name"], "target": e["target"], **({"signer": e["signer"]} if "signer" in e else {})}
            for e in rows(ev, "events.jsonl") if e["id"] in (7045, 4698)]
     return f"{len(out)} service/task installation event(s)", out
 
@@ -138,7 +139,7 @@ def decode_powershell(ev):
 
 
 def log_clear(ev):
-    out = [{"ts": e["ts"], "user": e.get("user", "")} for e in rows(ev, "events.jsonl") if e["id"] == 1102]
+    out = [{"ts": e["ts"], "user": e.get("user", ""), **({"log": e.get("log", "")} if e["id"] == 104 else {})} for e in rows(ev, "events.jsonl") if e["id"] in (1102, 104)]
     return f"{len(out)} audit-log clear event(s)", out
 
 
@@ -170,6 +171,37 @@ def user_report(ev):
     return f"{len(out)} warning sign(s) described by a person", out
 
 
+def defender(ev):
+    """What Windows Defender's own log says it caught, one line per virus name."""
+    out = {}
+    for e in rows(ev, "events.jsonl"):
+        if e["id"] == 1116:
+            out.setdefault(e["name"], {"name": e["name"], "ts": e["ts"], "target": e.get("target") or "", "times": 0})["times"] += 1
+    return f"{sum(x['times'] for x in out.values())} detection(s) in Windows Defender's log", list(out.values())
+
+
+def autostart(ev):
+    """Things that start by themselves and use a hiding trick, or are unsigned in an unusual place."""
+    rs, out = rows(ev, "autostart.csv"), []
+    for r in rs:
+        why = []
+        if live.HIDING.search(r["target"]):
+            why.append("hides what it runs")
+        if not r["signer"] and live.WRITABLE.search(r["target"]):
+            why.append("unsigned program in a folder anything can write to")
+        if why or not r["signer"]:
+            out.append({**r, "why": "; ".join(why)})
+    return f"{len(rs)} things start by themselves; {sum(bool(r['why']) for r in out)} suspicious", out
+
+
+LIVE_TOOLS = {"defender": defender, "autostart": autostart}  # only for HACKSMITH's own look at this computer
+
+
+def live_notes(ev):
+    p = ev / "statement.json"
+    return (json.loads(p.read_text(encoding="utf-8")).get("live") if p.exists() else None) or {}
+
+
 TOOLS = {f.__name__: f for f in (hash_evidence, logons, process_tree, netscan, persistence, decode_powershell, log_clear, timestomp, ioc_scan, yara_scan, user_report)}
 NEEDS = {"user_report": "statement.json", "logons": "events.jsonl", "persistence": "events.jsonl", "log_clear": "events.jsonl", "process_tree": "processes.csv",
          "decode_powershell": "processes.csv", "netscan": "netconns.csv", "timestomp": "files.csv", "ioc_scan": "iocs.csv"}
@@ -177,10 +209,13 @@ NEEDS = {"user_report": "statement.json", "logons": "events.jsonl", "persistence
 
 def run_tool(name, ev):
     """A check whose input is missing must say so, not look like a clean result."""
+    gone = live_notes(ev).get("missing", {}).get(name)
+    if gone:
+        return f"NOT CHECKED: {gone}", []
     need = NEEDS.get(name)
     if need and not (ev / need).exists():
         return f"NOT CHECKED: {need} was not supplied", []
-    return TOOLS[name](ev)
+    return {**TOOLS, **LIVE_TOOLS}[name](ev)
 
 
 # ---------- director: next phase + bound work order, from what is known ----------
@@ -234,10 +269,68 @@ def propose(res):
             ["persistence"] + (["process_tree"] if hit else []), "Routine software installation.",
             veto="" if hit else "The target is not linked to any suspicious process.", subj=p["name"], when=p["ts"])
     for l in r.get("log_clear", []):
-        add("Security event log was cleared", "T1070.001", f"By {l['user']} at {l['ts']}.", ["log_clear"], "Scheduled maintenance by an administrator.", subj=l["user"], when=l["ts"])
+        add(f"{l.get('log') or 'Security'} event log was cleared", "T1070.001", f"By {l['user']} at {l['ts']}.", ["log_clear"], "Scheduled maintenance by an administrator.", subj=l["user"], when=l["ts"])
     for f in r.get("timestomp", []):
         add(f"Timestamps altered on {f['path'].split(chr(92))[-1]}", "T1070.006", f"$SI {f['si_created']} is earlier than $FN {f['fn_created']}.",
             ["timestomp"] + (["ioc_scan"] if f["sha256"] in ioc else []), "Archive extraction can preserve old dates.", subj=f["path"], when=f["fn_created"])
+    return C
+
+
+def found_in(place):
+    """Where Defender found something. A whole command line is not repeated: it can be long and private."""
+    m = re.match(r"(file|CmdLine):_(.*)", place.split("; ")[0], re.S)
+    if not m:
+        return ""
+    return f"In {m[2][:260]}." if m[1] == "file" else f"In a command run by {live.program_name(m[2])}."
+
+
+def propose_live(res):
+    """Claims about this real computer. Stricter than for a case someone files: hundreds of ordinary programs run here,
+    so being unsigned is not enough, and nothing is ever CONFIRMED without a person or a threat list behind it."""
+    r = {k: v[1] for k, v in res.items()}
+    C, bad = [], {p["pid"]: p for p in r.get("process_tree", [])}
+
+    def add(title, tech, detail, tools, alt, gap="", subj="", when=""):
+        C.append(dict(title=title, technique=tech, detail=detail, tools=tools, alternative=alt, veto="", gap=gap, subject=subj, when=when, live=True))
+    for d in r.get("defender", []):
+        add(f"Windows Defender caught {d['name']}", "", f"Detected {d['times']} time{'s' if d['times'] > 1 else ''}. {found_in(d['target'])}".strip(), ["defender"],
+            "Defender can be wrong, and a file it caught may never have run.", when=d["ts"])
+    seen = set()
+    for p in bad.values():
+        if "encoded" in p["why"] or "shell spawned" in p["why"]:
+            dec = next((d["decoded"] for d in r.get("decode_powershell", []) if d["pid"] == p["pid"]), "")
+            key = (p["name"], p["parent"], dec)
+            if key not in seen:
+                seen.add(key)
+                add(f"{'Hidden' if 'encoded' in p['why'] else 'Unexpected'} {p['name']} started by {p['parent']}", "T1059.001", f"PID {p['pid']}." + (f" Decoded: {live.hide(dec)[:300]}" if dec else ""), ["process_tree"] + (["decode_powershell"] if dec else []),
+                    "Developer tools and IT software also start scripts this way.", when=p.get("started", ""), subj=f"{p['name']} (PID {p['pid']})",
+                    gap="" if "shell spawned" in p["why"] else "A hidden command alone isn't proof. Nothing suspicious started it.")
+    online = {c["path"] for c in r.get("netscan", [])}
+    for path, p in {p["path"]: p for p in bad.values() if "writable" in p["why"]}.items():
+        if path not in online:
+            add(f"{p['name']} runs from an unusual folder", "", f"{path}. It has no signature.", ["process_tree"], "Installers and small tools often run from there.",
+                gap="It isn't connected to the internet, and nothing else points to it.", subj=path, when=p.get("started", ""))
+    talks = {}
+    for c in r.get("netscan", []):
+        if c["path"] and not c["signer"]:
+            talks.setdefault(c["path"], []).append(c)
+    for path, cs in talks.items():
+        c, sus = cs[0], cs[0]["pid"] in bad
+        where = ", ".join(sorted({x["raddr"] for x in cs})[:4])
+        add(f"{c['process']} is unsigned and online", "T1071", f"{path}, connected to {where}.", ["netscan"] + (["process_tree"] if sus else []), "Small and home-made programs often have no signature.",
+            gap="" if sus else "It has no signature, but that alone isn't a sign of a break-in.", subj=c["raddr"], when=bad[c["pid"]].get("started", "") if sus else "")
+    for p in r.get("persistence", []):
+        hit = any(b["path"] and b["path"].lower() in p["target"].lower() for b in bad.values())
+        if hit or p.get("signer") == "" and live.WRITABLE.search(p["target"]) or live.HIDING.search(p["target"]):
+            add(f"Suspicious {p['type']} '{p['name']}' was installed", "T1543.003", f"Runs {p['target']}.", ["persistence"] + (["process_tree"] if hit else []), "Some small programs install themselves this way.", subj=p["name"], when=p["ts"])
+    for a in r.get("autostart", []):
+        add(f"{a['name']} starts by itself", "T1053.005" if a["kind"] == "scheduled task" else "T1547.001", f"{a['kind'].capitalize()}: {a['target'][:300]}." + (f" It {a['why']}." if a["why"].startswith("hides") else f" {a['why'].capitalize()}." if a["why"] else ""), ["autostart"],
+            "Many ordinary programs start with Windows.", gap="" if a["why"] else "It has no signature, but nothing else about it is unusual.", subj=a["name"], when=a["created"])
+    for l in r.get("log_clear", []):
+        add(f"{l.get('log') or 'Security'} event log was cleared", "T1070.001", f"By {l['user'] or 'an unknown account'}.", ["log_clear"], "Clean-up tools and administrators also clear logs.", subj=l["user"], when=l["ts"])
+    for l in r.get("logons", []):
+        if l["ip"] not in ("", "-", "127.0.0.1", "::1"):
+            add(f"Someone guessed the password of {l['user']}", "T1110", f"{l['failures']} failed tries from {l['ip']}, then success at {l['success_at']}.", ["logons"], "You mistyped it, or an old saved password was used.", subj=l["user"], when=l["success_at"])
     return C
 
 
@@ -251,6 +344,8 @@ def review(claim, res):
     if claim["gap"]:
         return "UNCERTAIN", 35, claim["gap"]
     n = len(set(claim["tools"]))
+    if claim.get("live"):  # this computer's own records, with no threat list and no person behind the claim
+        return "LIKELY", 75 if n >= 2 else 65, ("Two checks point to it" if n >= 2 else "One check points to it") + ", but there may be an ordinary reason."
     if n >= 2:
         return "CONFIRMED", min(95, 65 + 10 * n), f"{n} separate checks agree; the alternative does not explain all of them."
     return "LIKELY", 65, "Consistent, but it rests on a single check."
@@ -276,6 +371,7 @@ PLAYBOOK = {
     "T1543.003": [("Remove", "After imaging the disk, disable and delete the service {s}.",
                    "Stop-Service -Name {q} -Force\nSet-Service -Name {q} -StartupType Disabled\nsc.exe delete {q}",
                    "Get-Service -Name {q} -ErrorAction SilentlyContinue", "The check should return nothing. If it still appears, restart the computer and check again.")],
+    "T1547.001": [("Remove", "Stop {s} from starting by itself, if you don't recognise it.", "", "", "Open Task Manager, then Startup apps, and disable it there.")],
     "T1053.005": [("Remove", "After imaging the disk, disable and delete the scheduled task {s}.",
                    "Disable-ScheduledTask -TaskName {q}\nUnregister-ScheduledTask -TaskName {q}",
                    "Get-ScheduledTask -TaskName {q} -ErrorAction SilentlyContinue", "The check should return nothing.")],
@@ -294,7 +390,7 @@ def quote(subject):
     return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", subject) + "'"
 
 
-def resolve(findings):
+def resolve(findings, home=False):
     steps = {}
 
     def step(stage, action, fid, how="", check="", note=""):
@@ -318,7 +414,7 @@ def resolve(findings):
         elif f["verdict"] == "UNCERTAIN":
             step(STAGES[5], f"Get firewall, proxy or packet records for {subj} to measure data sent." if f["technique"] == "T1041" else f"Collect more evidence on: {f['title']}.", f["id"])
     for f in accepted:
-        step(STAGES[6], "Collect fresh evidence from the host and upload it as a new case.", f["id"], note="The fix worked if HACKSMITH no longer reports these findings in the new evidence.")
+        step(STAGES[6], "Open This computer and press Check again." if home else "Collect fresh evidence from the host and upload it as a new case.", f["id"], note="The fix worked if HACKSMITH no longer reports these findings in the new evidence.")
     return sorted(steps.values(), key=lambda s: STAGES.index(s["stage"]))
 
 
@@ -406,7 +502,10 @@ def investigate(case, pace=0.0):
     ev, t, res = cdir / "evidence", Trace(cdir, pace), {}
     try:
         (cdir / "reports" / "report.md").unlink(missing_ok=True)  # never leave a stale report beside a new run
-        brain = Brain(t)
+        brain, notes = Brain(t), live_notes(ev)
+        if notes:  # records of this computer are never sent anywhere, so Claude is not asked
+            brain.claude = dict.fromkeys(brain.claude, False)
+            t.data["backends"], t.data["live"] = dict.fromkeys(brain.claude, "Rules"), notes
         t.add("reason", "hypothesize", "H1 external intruder using stolen credentials. H2 malicious insider. H3 benign admin activity.")
         while True:
             phase, order, why = brain.direct(res)
@@ -417,20 +516,23 @@ def investigate(case, pace=0.0):
             for name in order:
                 summary, recs = run_tool(name, ev)
                 res[name] = (summary, recs, t.add("tool", name, summary, records=recs[:50]))
+        for name in LIVE_TOOLS if notes else ():
+            summary, recs = run_tool(name, ev)
+            res[name] = (summary, recs, t.add("tool", name, summary, records=recs[:50]))
         brain.understand(res)
-        claims = propose(res)
+        claims = propose_live(res) if notes else propose(res)
         for c, (verdict, conf, reason) in zip(claims, brain.review_all(claims, res)):
             cites = [res[x][2] for x in c["tools"] if x in res]
             rid = t.add("review", "challenge", f"{verdict}: {c['title']}. {reason}", cites=cites, verdict=verdict)
             t.data["findings"].append({"id": f"F{len(t.data['findings']) + 1:02d}", "title": c["title"], "technique": c["technique"], "detail": c["detail"], "subject": c["subject"], "when": c["when"], "sign": c.get("sign"),
                                        "alternative": c["alternative"], "verdict": verdict, "confidence": conf, "reason": reason, "cites": cites, "review": rid})
             t.save()
-        t.data["story"], t.data["plan"] = story(t.data["findings"]), resolve(t.data["findings"])
+        t.data["story"], t.data["plan"] = story(t.data["findings"]), resolve(t.data["findings"], bool(notes))
         told = res.get("user_report", ("", []))[1]
         said = ev / "statement.json"
         t.data["scan"] = said.exists() and json.loads(said.read_text(encoding="utf-8")).get("scan") is True
         t.data["statement"] = told[0]["text"] if told else ""
-        t.data["not_checked"] = [] if t.data["scan"] else ["Nothing here is confirmed, because no computer records were added."] if said.exists() and sum(1 for p in ev.iterdir()) == 1 else [f"{k}: {v[0].split(': ', 1)[1]}" for k, v in res.items() if v[0].startswith("NOT CHECKED") and k != "user_report"]
+        t.data["not_checked"] = list(notes["missing"].values()) if notes else [] if t.data["scan"] else ["Nothing here is confirmed, because no computer records were added."] if said.exists() and sum(1 for p in ev.iterdir()) == 1 else [f"{k}: {v[0].split(': ', 1)[1]}" for k, v in res.items() if v[0].startswith("NOT CHECKED") and k != "user_report"]
         same = hash_evidence(ev)[1] == res["hash_evidence"][1]
         t.data["integrity"] = same
         t.add("gate", "evidence_integrity", "Evidence hashes unchanged since the start" if same else "EVIDENCE CHANGED during the run")
@@ -455,7 +557,7 @@ def report(d):
     if d["story"]:
         L += ["", "## What happened", ""] + [f"- {s['when'] or 'Time not recorded'}: {s['what']} ({s['finding']}, {s['verdict'].lower()})" for s in d["story"]]
     if d["plan"]:
-        L += ["", "## How to fix it", "", "Standard response steps for the findings. HACKSMITH does not carry them out; an analyst should approve each one.", ""]
+        L += ["", "## How to fix it", "", "Standard response steps for the findings. These commands are for a person to run after approving each one. The fixes HACKSMITH can make itself are offered on the This computer screen.", ""]
         for i, p in enumerate(d["plan"], 1):
             L += [f"{i}. {p['stage']}: {p['action']} ({', '.join(p['findings'])})"]
             for label, cmd in (("Do", p["how"]), ("Check", p["check"])):
@@ -469,7 +571,7 @@ def report(d):
         if n[v]:
             L += ["", f"## {v.title()}"]
         for f in (f for f in F if f["verdict"] == v):
-            L += ["", f"### {f['id']} {f['title']}", "", f"- ATT&CK: {f['technique']}", f"- Detail: {f['detail']}", f"- Confidence score: {f['confidence']}",
+            L += ["", f"### {f['id']} {f['title']}", "", f"- ATT&CK: {f['technique'] or 'none'}", f"- Detail: {f['detail']}", f"- Confidence score: {f['confidence']}",
                   f"- Reviewer: {f['reason']}", f"- Alternative considered: {f['alternative']}", f"- Evidence: {', '.join(f['cites'])}"]
     return "\n".join(L) + "\n"
 
@@ -578,7 +680,7 @@ def trace_view(case):
             time.sleep(0.05)
     if d["status"] == "complete":
         done = progress(case)
-        d["plan"] = [{**s, "done": done.get(s["action"])} for s in resolve(d["findings"])]
+        d["plan"] = [{**s, "done": done.get(s["action"])} for s in resolve(d["findings"], bool(d.get("live")))]
     return d
 
 
@@ -593,7 +695,24 @@ def mark_step(case, action, done):
         safe_write(CASES / case / "reports" / "progress.json", json.dumps(p, indent=1))
 
 
-ACT = act.Actions(CASES, safe_write)
+def look_at_home(case):
+    """Save what this computer looks like now as a new case, investigate it, and return the case name."""
+    if case != HOME:
+        return None
+    files, notes = live.build(json.loads(act.ps(live.COLLECT, 120, ARGUS_PID=str(os.getpid()))))
+    name = datetime.now().strftime("PC-%Y-%m-%d-%H%M%S")
+    intake.create_case(CASES, name, [{"name": k, "data": base64.b64encode(v).decode()} for k, v in files.items()], live=notes)
+    if not claim_run(name):
+        raise RuntimeError("already running")
+    try:
+        if investigate(name)["status"] != "complete":
+            raise RuntimeError("the investigation failed")
+    finally:
+        release_run(name)
+    return name
+
+
+ACT = act.Actions(CASES, safe_write, look_at_home)
 EAR = hear.Ear()
 
 

@@ -134,7 +134,7 @@ import("/stage.js").then(m=>{stage=m.createStage($("stage"),$("labels"),id=>tell
 const file=p=>String(p).split("\\").pop();
 const SAY={"T1110":s=>`Someone guessed the password for ${s} and got in.`,"T1059.001":()=>"A disguised script ran through PowerShell.","T1071":s=>`The computer contacted a suspicious address, ${s}.`,
  "T1543.003":s=>`A service called ${s} was installed, so the suspicious program can restart by itself.`,"T1053.005":s=>`A scheduled task called ${s} was added, so the suspicious program can restart by itself.`,
- "T1070.001":()=>"The security log was cleared, which hides earlier activity.","T1070.006":s=>`The dates on ${file(s)} were changed to make it look old.`};
+ "T1070.001":()=>"A Windows log was cleared, which hides earlier activity.","T1070.006":s=>`The dates on ${file(s)} were changed to make it look old.`};
 const chain=()=>{const F=data.findings||[],kept=F.filter(f=>["CONFIRMED","LIKELY"].includes(f.verdict)).sort((a,b)=>!a.when-!b.when||(a.when||"").localeCompare(b.when||""));
  return[...kept,...F.filter(f=>f.verdict==="UNCERTAIN")].slice(0,8)};
 // The computer checks as things standing around the robot.
@@ -263,6 +263,7 @@ function drawAct(){const A=acts,B=A.busy||[],home=view==="home",R=home?[]:[el("h
   g.append(...A.check.items.filter(k=>!fine.includes(k)).map(line));
   if(fine.length){const d=el("details","fine"),u=el("summary","",`${fine.length} ${fine.length===1?"check is":"checks are"} clear. `);u.append(el("span","",fine.map(k=>k.label).join(", ")));d.open=clear;d.ontoggle=()=>{clear=d.open};d.append(u,...fine.map(line));g.append(d)}
   if(home)R.push(el("h2","","Results"));R.push(g)}
+ if(home&&tale?.status==="complete"&&tale.case===A.story)R.push(...telling());
  if(home)R.push(el("h2","","More protection"),tools);
  if((data.findings||[]).some(f=>["login","code","shared","locked","sent"].includes(f.sign))){const r=el("div","row");R.push(el("h2","","Secure your account"));
   const pw=el("button","","Copy a strong new password");pw.onclick=async()=>{const A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789",r=crypto.getRandomValues(new Uint32Array(20)),p=[...r].map((x,i)=>(i&&i%5===0?"-":"")+A[x%A.length]).join("");try{await navigator.clipboard.writeText(p);pw.textContent="Copied. Paste it on the account page"}catch{pw.textContent="Couldn't copy"}setTimeout(()=>{pw.textContent="Copy a strong new password"},4000)};
@@ -270,9 +271,18 @@ function drawAct(){const A=acts,B=A.busy||[],home=view==="home",R=home?[]:[el("h
  if(A.fixed?.length){const g=el("div","card");R.push(el("h2","","Fixed by HACKSMITH"),g);for(const f of A.fixed){const w=el("div","undo");w.append(el("span","",f.label));if(f.kind==="quarantine"){const x=el("button","","Delete");x.style.marginLeft="auto";x.disabled=working;x.onclick=()=>askDelete([f]);w.append(x)}if(f.undo){const b=el("button","",f.kind==="quarantine"?"Put back":"Undo");b.disabled=working;b.onclick=()=>{b.disabled=true;act("undo",[f.id])};w.append(b)}g.append(w)}}
  if(A.log?.length){const u=el("ul");u.append(...A.log.slice(-6).reverse().map(e=>el("li",e.alert?"alert":"",`${new Date(e.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}  ${e.text}`)));R.push(el("h2","","What HACKSMITH has done"),u)}
  $("act").replaceChildren(...R);hero()}
-let clear=false;
+let clear=false,tale=null;
+// The investigation of this computer's own records, told on the first screen. The full evidence is one click away.
+async function loadTale(){const c=acts.story;if(view!=="home"||tale?.case===c||!c&&!tale)return;tale=c?await fetch("/api/trace?case="+encodeURIComponent(c)).then(r=>r.ok?r.json():null).catch(()=>null):null;drawAct()}
+function openCase(c){if(![...$("case").options].some(o=>o.value===c))$("case").append(el("option","",c));go("cases",true);$("case").value=c;$("case").onchange()}
+function telling(){const F=tale.findings||[],N=tale.live?.seen||{},g=el("div","card tale"),told=(tale.story||[]).map(s=>({s,f:F.find(f=>f.id===s.finding)})),un=F.filter(f=>f.verdict==="UNCERTAIN"),row=(when,title,text,v,name)=>{const c=el("div","chk "+v),d=el("div");d.append(el("b","",title));if(text)d.append(text);if(when)d.append(el("div","dim",when));c.append(el("span","",name),d);return c};
+ const time=w=>w?new Date(w).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+ g.append(...told.map(({s,f})=>row(time(s.when),s.what,f.detail,f.technique?"alert":"look",f.technique?"Likely":"Caught")),...un.map(f=>row(time(f.when),f.title,f.reason,"unknown","Not proven")));
+ const miss=tale.not_checked||[];if(miss.length){const d=el("details","fine"),u=el("ul");u.append(...miss.map(x=>el("li","",x)));d.append(el("summary","",`What I couldn't see (${miss.length})`),u);g.append(d)}
+ const b=el("button","","See the evidence"),r=el("div","row");b.onclick=()=>openCase(tale.case);r.append(b);
+ return[el("h2","","What happened on this computer"),el("p","dim",`${told.some(x=>x.f.technique)?"I found signs of a break-in.":"I found no signs of a break-in, but that doesn't prove nothing happened."} I looked at ${N.programs} running programs, ${N.connections} connections, ${N.autostart} ${N.autostart===1?"thing that starts by itself":"things that start by themselves"}, and ${N.days} days of Windows records.`),g,r]}
 async function pollAct(){const c=cur();try{const r=await fetch("/api/act?case="+encodeURIComponent(c));if(!r.ok)return;up=true;const t=await r.text(),key=c+t+(data.findings||[]).length;if(c!==cur()||key===lastAct)return;
- if(view!=="home"&&view!=="cases")return;const old=acts,same=seen===c;lastAct=key;seen=c;acts=JSON.parse(t);drawAct();draw();if(!same)return;
+ if(view!=="home"&&view!=="cases")return;const old=acts,same=seen===c;lastAct=key;seen=c;acts=JSON.parse(t);drawAct();draw();loadTale();if(!same)return;
  {const had=new Set(locked(old).map(f=>f.id));askDelete(locked(acts).filter(f=>!had.has(f.id)))}
  const news=acts.log.slice(old.log?.length||0).filter(e=>e.alert||e.say);
  if(news.length)play(news.map(e=>[e.text]));else if(acts.check&&acts.check.at!==old.check?.at){told=true;play(checked())}}catch{}}

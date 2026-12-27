@@ -58,7 +58,13 @@ These act on the computer running HACKSMITH, so run it on the affected one.
 - **Keep watching:** looks every minute while HACKSMITH is running and speaks up if something new appears.
 - **Download case file:** evidence, results, file fingerprints and a summary in one ZIP.
 
-Results are saved with the case and are not sent to Claude. A clear check doesn't prove the computer is safe.
+**Check this computer** also investigates it. HACKSMITH copies what Windows shows it (running programs, connections, things that start by themselves, and 30 days of service, log-clearing and virus records) into a new case named `PC-<date>-<time>`, runs the same tools as for any other case, and tells the story on the first screen.
+
+- Findings about this computer are *likely* or *not proven*, never *confirmed*, because no threat list or person backs them up.
+- Without administrator rights Windows hides sign-ins, the security log and the files of some programs. These are listed under **What I couldn't see**, never as clear.
+- Passwords and keys on command lines are hidden where they can be recognised, before anything is saved.
+
+Results and these cases stay on this computer: they are always investigated by the built-in rules, not by Claude. Opening one through Claude Code (`argus` tools) does show it to Claude. A clear check doesn't prove the computer is safe.
 
 ## Scan this computer
 
