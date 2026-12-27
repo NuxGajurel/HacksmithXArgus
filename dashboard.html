@@ -84,7 +84,7 @@ form{display:grid;gap:8px;justify-items:start}form label{font-weight:600;margin-
 <button data-go="home">This computer</button><button data-go="cases">Cases</button><button data-go="activity">Activity</button><button data-go="plan" class="desk-only" hidden>Plan</button><button data-go="settings">Settings</button><button data-go="account" id="signin" class="main" hidden>Sign in</button><a id="about" class="btn main" href="/" target="_top" hidden>Get the app</a></nav>
 <div id="body">
 <section id="update" aria-label="Update" hidden></section>
-<header class="live cases-only"><h1>Cases</h1><select id="case" aria-label="Case"></select><button id="new" class="main">New case</button><button id="run">Run investigation</button><button id="rep" disabled>Open report</button><button id="pdf" class="desk-only" hidden>Save as PDF</button><span id="status" role="status"></span></header>
+<header class="live cases-only"><h1>Cases</h1><select id="case" aria-label="Case"></select><button id="new" class="main">New case</button><button id="run">Run investigation</button><button id="rep" disabled>Open report</button><button id="copy" disabled>Copy summary</button><button id="pdf" class="desk-only" hidden>Save as PDF</button><span id="status" role="status"></span></header>
 <div id="stage" class="live"><button id="hi">Say hi to HACKSMITH</button><div id="labels"></div></div>
 <div id="hero" class="live home-only"><h1 id="verdict"></h1><p id="when"></p></div><div id="do" class="live home-only"></div>
 <div id="talk" class="live"><p id="cap"></p><button id="say" disabled>Explain this case</button><button id="voice" aria-pressed="true">Voice on</button><button id="mic" aria-pressed="false">Speak a command</button></div>
@@ -206,7 +206,7 @@ function entry(e){const d=el("div");d.append(el("div","dim mono",`${e.id}  ${e.t
  if(e.records?.length){const x=el("details");x.append(el("summary","",`Show ${e.records.length} ${e.records.length===1?"record":"records"}`),el("pre","",JSON.stringify(e.records,null,2)));d.append(x)}return d}
 function draw(){const E=data.entries||[],F=data.findings||[],busy=data.status==="running",done=data.status==="complete",at=P.indexOf(data.phase),B=data.backends;
  $("phases").replaceChildren(...P.map((p,i)=>el("li",done||i<at?"done":i===at?"now":"",p)));
- $("run").disabled=busy;$("rep").disabled=!done;$("pdf").disabled=!done&&owns("pdf-report");buttons();
+ $("run").disabled=busy;$("rep").disabled=!done;$("copy").disabled=!done;$("pdf").disabled=!done&&owns("pdf-report");buttons();
  $("status").textContent=!E.length?"Not run yet":busy?"Investigating: "+data.phase:done?`Complete, ${E.length} steps, evidence unchanged`:"Run failed: see the audit trail";
  $("brain").textContent=B?.director?`${demo?"This is a recorded run of the demo case. ":""}Director: ${B.director}. Reviewer: ${B.reviewer}.`:"";
  idle=!E.length&&view!=="home"?"I'm HACKSMITH. Run the investigation and I'll explain what I find.":acts.busy?.includes("check")?"I'm checking this computer now.":busy?E.at(-1).summary:view==="home"?acts.check?"Click anything around me and I'll tell you about it. Drag to spin.":"I'm HACKSMITH. I can check this computer for break-ins and viruses, and fix what I find.":done?"The investigation is finished. I can walk you through it.":"The run stopped early. The audit trail shows why.";
@@ -292,6 +292,12 @@ const reset=()=>{stop();told=false;acts={};lastAct="";seen=null;drawAct();sel=nu
 async function run(){reset();$("run").disabled=true;await fetch("/api/run?case="+encodeURIComponent(cur()),{method:"POST",headers:{"X-Argus":"1"}}).catch(()=>{});last="";setTimeout(poll,250)}
 $("run").onclick=run;$("case").onchange=()=>{reset();poll()};
 $("rep").onclick=async()=>{$("md").textContent=await(await fetch("/api/report?case="+encodeURIComponent(cur()))).text();$("dlg").showModal()};
+$("copy").onclick=async()=>{const F=data.findings||[],lines=[`HACKSMITH case: ${cur()}`,`Status: ${data.status==="complete"?"Complete":"Not complete"}`, "", "Findings"];
+ if(!F.length)lines.push("No findings.");
+ else for(const f of F)lines.push(`- ${f.verdict}: ${f.title}${f.detail?` — ${f.detail}`:""}`);
+ if(data.not_checked?.length){lines.push("", "Not checked");for(const x of data.not_checked)lines.push(`- ${x}`)}
+ if(data.plan?.length){lines.push("", "Fix steps");for(const p of data.plan)lines.push(`- ${p.stage}: ${p.action}${p.done?" (done)":""}`)}
+ try{await navigator.clipboard.writeText(lines.join("\n"));$("copy").textContent="Copied";setTimeout(()=>{$("copy").textContent="Copy summary"},1600)}catch{$("status").textContent="Clipboard access was blocked. Open report to select the text."}};
 $("close").onclick=()=>$("dlg").close();// ---- describe it in your own words: suggestions are ticked while typing, the person has the last say ----
 let LANG={};const touched=new Set();
 const ticked=()=>[...$("signs").querySelectorAll(":checked")].map(c=>c.value);
@@ -309,7 +315,7 @@ const say=t=>play([[t]]);
 const DO=[
  [/\b(don'?t|do not|never ?mind|cancel)\b|रद्द|peruuta|älä/,()=>say("Okay, I won't do anything.")],
  [/^(hello|hi|hey|good (morning|evening))\b|नमस्ते|^(moi|hei|terve)\b/,()=>{stage?.act("wave");say("Hello. What should I look at?")}],[/\bdance\b|नाच|tanssi/,()=>{stage?.act("dance");say("This is my best move.")}],
- [/\b(help|commands?|what can (i|you))\b|मद्दत|मदद|सहायता|\bapua\b|\bohje/,()=>say("You can say: check this computer, scan for viruses, fix it, delete it, keep watching, stop watching, explain, explain the fix, new case, open case, run investigation, open report, download case file, or dark theme.")],
+ [/\b(help|commands?|what can (i|you))\b|मद्दत|मदद|सहायता|\bapua\b|\bohje/,()=>say("You can say: check this computer, scan for viruses, fix it, delete it, keep watching, stop watching, explain, explain the fix, new case, open case, run investigation, open report, copy summary, download case file, or dark theme.")],
  [/stop (watch|monitor)|निगरानी (रोक|बन्द|बंद)|lopeta (seuranta|valvonta)/,()=>acts.watching?act("watch").then(()=>say("I stopped watching.")):say("I'm not watching at the moment.")],
  [/watch|monitor|निगरानी|seuraa|valvo/,()=>acts.watching?say("I'm already watching this computer."):act("watch").then(()=>say("I'm watching this computer now."))],
  [/(new|add|create|file|report|start)( a| another)?( new)? (case|incident|attack)|नयाँ केस|नया केस|uusi tapaus/,()=>$("new").click()],
@@ -322,6 +328,7 @@ const DO=[
  [/(check|inspect|test|look at).*(computer|pc|laptop|machine|again|it)|^check$|कम्प्युटर|कंप्यूटर|कम्प्यूटर|जाँच|जांच|tarkista/,()=>act("check").then(()=>say("I'm checking this computer now."))],
  [/download|save|डाउनलोड|lataa/,()=>{$("act").querySelector("a[download]")?.click();say("Here is the case file.")}],
  [/report|रिपोर्ट|raportti/,()=>view==="home"?say("Open a case first. Say: open case, and its number."):$("rep").disabled?say("The report isn't ready yet."):$("rep").click()],
+ [/copy.*(summary|findings)|copy.*case/,()=>view==="home"?say("Open a case first. Say: open case, and its number."):$("copy").disabled?say("The case hasn't finished yet."):$("copy").click()],
  [/(run|start|begin).*investigat|^investigate|tutki/,()=>view==="home"?say("Open a case first. Say: open case, and its number."):$("run").disabled?say("An investigation is already running."):run()],
  [/dark|अँध्यारो|अंधेरा|डार्क|tumma/,()=>setTheme("dark")],[/light|bright|उज्यालो|लाइट|vaalea/,()=>setTheme("light")],
  [/\b(mute|quiet|silent|silence)\b|voice off/,()=>{if(voice)$("voice").click();$("cap").textContent="Voice is off."}],[/voice on|unmute/,()=>{if(!voice)$("voice").click();say("Voice is on.")}],

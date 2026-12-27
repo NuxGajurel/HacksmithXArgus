@@ -37,6 +37,13 @@ test("the demo is one complete run and names no real computer", () => {
   assert.ok(d.trace.status === "complete" && d.phases.length === d.trace.entries.length && d.trace.plan.every(p => !p.done));
   assert.ok(!/C:\\\\Users\\\\(?!Public|Default)[A-Z]{3,}/.test(JSON.stringify(d)));
 });
+test("completed cases can copy a plain-text summary", () => {
+  const page = readFileSync(at("../public/argus.html"), "utf8");
+  const app = readFileSync(at("../public/argus-app.js"), "utf8");
+  assert.ok(page.includes('id="copy"'));
+  assert.ok(app.includes('HACKSMITH case: ${cur()}'));
+  assert.ok(app.includes('Copy summary') && app.includes('copy.*(summary|findings)'));
+});
 test("the connection passes calls to the engine beside it, and nothing at all for outsiders", async () => {
   const { createServer } = await import("node:http"), { GET, POST } = await import("../app/api/[...path]/route.js"), got = [];
   const fake = createServer((q, s) => { let b = ""; q.on("data", d => b += d).on("end", () => { got.push([q.method, q.url, q.headers["x-argus"], b]); s.writeHead(202, { "Content-Type": "application/json" }).end("{}"); }); });
