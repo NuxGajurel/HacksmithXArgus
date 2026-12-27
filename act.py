@@ -1,4 +1,4 @@
-"""What ARGUS does after a case is filed, on the computer it runs on.
+"""What HACKSMITH does after a case is filed, on the computer it runs on.
 The check and the watch only read. A scan or a fix happens only when the person approves it.
 Commands are fixed text: anything variable is passed through environment variables, never pasted into a command."""
 import hashlib
@@ -111,7 +111,7 @@ def judge(s, claims=(), fixed=()):
             f = fixes.address(subject)
             if f:
                 off = f["id"] in active
-                add("Address from your evidence", "ok" if off else "alert", f"{subject} is blocked on this computer." if off else f"{subject} was confirmed as suspicious and isn't blocked by ARGUS yet.", f)
+                add("Address from your evidence", "ok" if off else "alert", f"{subject} is blocked on this computer." if off else f"{subject} was confirmed as suspicious and isn't blocked by HACKSMITH yet.", f)
         else:
             word, kindof, here = {"T1543.003": ("service", "service", fold([x["name"] for x in s.get("services") or []])),
                                   "T1053.005": ("scheduled task", "task", fold(s.get("tasks") or [])),
@@ -278,13 +278,13 @@ class Actions:
     def pack(self, case, trace):
         """Everything about the case in one ZIP, with a summary a bank, the police or an IT team can read."""
         d, root = self.load(case), self.cases / case
-        L = [f"INCIDENT SUMMARY: {case}", f"Prepared by ARGUS on {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", ""]
+        L = [f"INCIDENT SUMMARY: {case}", f"Prepared by HACKSMITH on {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", ""]
         if trace.get("statement"):
             L += ["WHAT THE PERSON REPORTED (in their own words)", trace["statement"], ""]
         L += ["FINDINGS"] + [f"- {f['title']} ({'reported, not confirmed' if f.get('sign') else f['verdict'].lower()})" for f in trace.get("findings", []) if f["verdict"] != "REJECTED"] + [""]
         if d["check"]:
-            L += [f"CHECK OF THE COMPUTER RUNNING ARGUS ({d['check']['at']})"] + [f"- {i['label']}: {i['detail']}" for i in d["check"]["items"]] + [""]
-        L += ["WHAT ARGUS DID"] + [f"- {e['at']}  {e['text']}" for e in d["log"]] + ["", "FILE FINGERPRINTS (SHA-256)"]
+            L += [f"CHECK OF THE COMPUTER RUNNING HACKSMITH ({d['check']['at']})"] + [f"- {i['label']}: {i['detail']}" for i in d["check"]["items"]] + [""]
+        L += ["WHAT HACKSMITH DID"] + [f"- {e['at']}  {e['text']}" for e in d["log"]] + ["", "FILE FINGERPRINTS (SHA-256)"]
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(x for x in root.rglob("*") if x.is_file()):

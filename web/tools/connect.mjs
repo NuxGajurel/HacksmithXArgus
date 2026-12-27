@@ -1,5 +1,5 @@
 // Run after both Clerk keys are in web/.env.local. Never prints a key.
-// Lets the ARGUS app sign in to your Clerk app, and fills in the public values in desktop/config.json.
+// Lets the HACKSMITH app sign in to your Clerk app, and fills in the public values in desktop/config.json.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClerkClient } from "@clerk/backend";
 import { frontendHost } from "../lib/keys.mjs";

@@ -1,4 +1,4 @@
-// /demo is the ARGUS interface: every script is a file of our own, so inline scripts are forbidden. The homepage shows it in a frame. /upgrade gets its own, stricter policy in proxy.js.
+// /demo is the HACKSMITH interface: every script is a file of our own, so inline scripts are forbidden. The homepage shows it in a frame. /upgrade gets its own, stricter policy in proxy.js.
 const app = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
 const page = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 export default {

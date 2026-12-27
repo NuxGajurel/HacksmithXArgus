@@ -20,5 +20,5 @@ if (file) {
   const body = Buffer.from(JSON.stringify({ v: 1, kind: "argus-release", version, url: process.env.DOWNLOAD_URL || "/download", sha256: createHash("sha256").update(data).digest("hex"), size: data.length, notes })).toString("base64url");
   const out = process.env.UPDATE_FILE || here("../web/public/update.json");
   writeFileSync(out, JSON.stringify({ release: `${body}.${sign(null, Buffer.from(body), key).toString("base64url")}` }) + "\n");
-  console.log(`Announced ARGUS ${version}.`);
+  console.log(`Announced HACKSMITH ${version}.`);
 }

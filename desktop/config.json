@@ -1,6 +1,6 @@
 {
-  "clerkPublishableKey": "",
-  "cloudUrl": "",
+  "clerkPublishableKey": "pk_test_cmVsYXhpbmctbWFybW9zZXQtNjkyNy5jbGVyay5hY2NvdW50cy5kZXYk",
+  "cloudUrl": "http://localhost:3000",
   "licensePublicKey": "MCowBQYDK2VwAyEAs57zzwEg7Jejq81bFKJTsMSOLO/pt1kxsR+/9Y1kD+Y=",
   "updateUrl": "http://localhost:3000/update.json",
   "updatePublicKey": "MCowBQYDK2VwAyEA12GL/7KIhdXJJqFG0SaoAHUvgFT5pjwVTqzyCeISDtw="

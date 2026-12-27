@@ -1,4 +1,4 @@
-"""Repairs ARGUS can make on this computer after the person approves them.
+"""Repairs HACKSMITH can make on this computer after the person approves them.
 Each fix is fixed text. Its details travel as base64 JSON, so a hostile name can never become part of a command.
 Every script throws unless it can see that the change really happened. Those with an "undo" can be reversed."""
 import base64
@@ -13,7 +13,7 @@ from pathlib import Path
 # Always Windows' own PowerShell, by full path: a planted powershell.exe in the current folder must never run, least of all as administrator.
 POWERSHELL = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
 REG = "Invoke-CimMethod -Namespace root/default -ClassName StdRegProv -MethodName "
-# The registry is changed through Windows' own management service, so it works the same however ARGUS was started.
+# The registry is changed through Windows' own management service, so it works the same however HACKSMITH was started.
 READ_STARTUP = """$k=[Microsoft.Win32.RegistryKey]::OpenBaseKey($(if($a.hklm){'LocalMachine'}else{'Users'}),'Registry64').OpenSubKey($a.key)
 $v=$k.GetValue($a.name,$null,'DoNotExpandEnvironmentNames'); if($null -eq $v){throw 'missing'}
 @{value=[string]$v;kind=[string]$k.GetValueKind($a.name)} | ConvertTo-Json -Compress"""
@@ -89,7 +89,7 @@ foreach($x in $p){if(-not $x.WaitForExit(5000)){throw 'still running'}}"""
 
 
 def quarantine(path, virus=False):
-    """Fix that locks a file away, or None when the path is missing or belongs to Windows, installed programs or ARGUS."""
+    """Fix that locks a file away, or None when the path is missing or belongs to Windows, installed programs or HACKSMITH."""
     try:
         p = Path(path)
         if not p.is_absolute() or str(p).startswith("\\\\") or not p.is_file() or os.path.normcase(os.path.realpath(p)) != os.path.normcase(p):
@@ -138,7 +138,7 @@ def unlock_file(ps, f):
 
 
 def delete_file(f):
-    """Permanent. Only ever touches ARGUS's own locked copy."""
+    """Permanent. Only ever touches HACKSMITH's own locked copy."""
     if f["kind"] != "quarantine" or not re.fullmatch(r"[0-9a-f]{12}", f["id"]):
         raise ValueError("not a blocked file")
     (VAULT / (f["id"] + ".blocked")).unlink()

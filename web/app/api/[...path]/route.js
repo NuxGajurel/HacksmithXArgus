@@ -11,6 +11,6 @@ async function handle(request, { params }) {
   try {
     const r = await fetch(`${base}/api/${path}${new URL(request.url).search}`, { method: request.method, headers, cache: "no-store", body: request.method === "POST" ? await request.arrayBuffer() : undefined });
     return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("content-type") || "application/json", "Cache-Control": "no-store" } });
-  } catch { return json({ error: "ARGUS isn't running on this computer." }, 502); }
+  } catch { return json({ error: "HACKSMITH isn't running on this computer." }, 502); }
 }
 export { handle as GET, handle as POST };

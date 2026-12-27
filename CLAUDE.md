@@ -1,4 +1,4 @@
-# ARGUS orchestrator
+# HACKSMITH orchestrator
 
 When asked to investigate a case, use the `argus` MCP tools rather than reading evidence files directly.
 

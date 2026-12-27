@@ -1,4 +1,4 @@
-# ARGUS
+# HACKSMITH
 
 Checks a Windows PC for break-ins and viruses, explains what it finds in plain words, and fixes it when you say yes. Claude directs and reviews the investigations. Inspired by [TRUDI](https://github.com/nebulae/trudi), on the same kind of stack. No TRUDI code is used.
 
@@ -21,7 +21,7 @@ Checks a Windows PC for break-ins and viruses, explains what it finds in plain w
 
 ## Scam protection for Chrome
 
-HACKSMITH is a free Chrome extension that runs in the background and warns about scam sites, fake logins, fake human checks, risky wallet requests and fake virus alerts. The website's **Protect Chrome too** section has the download and the three steps to add it. In the app, use **Protect Chrome** on the first screen.
+The free HACKSMITH extension runs in the background and warns about scam sites, fake logins, fake human checks, risky wallet requests and fake virus alerts. The website's **Protect Chrome too** section has the download and the three steps to add it. In the app, use **Protect Chrome** on the first screen.
 
 ## Run
 
@@ -31,20 +31,20 @@ HACKSMITH is a free Chrome extension that runs in the background and warns about
     py argus.py      # dashboard at http://localhost:8765
     claude           # optional: run Claude Code here and ask it to investigate DEMO-001
 
-In the installed Windows app, open **Settings**, then **Your data**, **Open folder**, put a file named `.env` there with your `ANTHROPIC_API_KEY=` line, and restart ARGUS.
+In the installed Windows app, open **Settings**, then **Your data**, **Open folder**, put a file named `.env` there with your `ANTHROPIC_API_KEY=` line, and restart HACKSMITH.
 
 Without credentials it still runs, on built-in rules. The dashboard, trace and report always name the backend used.
 With Claude on, parsed evidence is sent to the Anthropic API. Set both backends to `rules` to keep it on this machine.
 
 ## Report something without technical files
 
-Select **New case** and describe what you saw in your own words. ARGUS suggests matching warning signs as you type; tick or untick them.
+Select **New case** and describe what you saw in your own words. HACKSMITH suggests matching warning signs as you type; tick or untick them.
 Suggestions work in English, Nepali, Hindi and Finnish. In other languages, tick the list, or connect Claude, which reads any language and replies in it.
 A description is shown as *reported*, never as confirmed, and always comes with safe steps to take. The meanings and steps are in English unless Claude is connected.
 
-## What ARGUS does after a case is filed
+## What HACKSMITH does after a case is filed
 
-These act on the computer running ARGUS, so run it on the affected one.
+These act on the computer running HACKSMITH, so run it on the affected one.
 
 - **Check this computer** (read-only): virus protection, recent detections, remote-control apps, failed sign-ins, startup programs, unsigned programs using the internet, website redirects.
 - **Scan for viruses:** starts a Windows Defender quick scan.
@@ -52,10 +52,10 @@ These act on the computer running ARGUS, so run it on the affected one.
   - Stops remote-control apps, removes suspicious startup entries and website redirects, cuts unknown programs off from the internet.
   - Switches Defender back on, updates it, removes the viruses it found.
   - With computer evidence: blocks the attacker's address, and switches off the attacker's service, task or account if it exists here.
-  - Blocks suspicious files: ends the program and locks the file away scrambled in `.argus/quarantine` in your user folder. ARGUS then asks whether to delete it for good. Until you say yes, you can put it back. Files of Windows, installed programs and ARGUS itself are never blocked.
+  - Blocks suspicious files: ends the program and locks the file away scrambled in `.argus/quarantine` in your user folder. HACKSMITH then asks whether to delete it for good. Until you say yes, you can put it back. Files of Windows, installed programs and HACKSMITH itself are never blocked.
   - After a scan, files Defender calls a virus but hasn't dealt with are blocked straight away. Defender keeps the ones it blocked itself in its own quarantine, which you manage in Windows Security.
   - Windows asks for permission when a fix needs an administrator. Most fixes have an **Undo** button.
-- **Keep watching:** looks every minute while ARGUS is running and speaks up if something new appears.
+- **Keep watching:** looks every minute while HACKSMITH is running and speaks up if something new appears.
 - **Download case file:** evidence, results, file fingerprints and a summary in one ZIP.
 
 Results are saved with the case and are not sent to Claude. A clear check doesn't prove the computer is safe.
@@ -71,7 +71,7 @@ English commands are recognised offline by Windows on this computer, so they wor
 
 ## Investigate your own evidence
 
-Select **New case** in the dashboard, name it and add your files. ARGUS then investigates it straight away.
+Select **New case** in the dashboard, name it and add your files. HACKSMITH then investigates it straight away.
 File names don't matter; the columns do. A ZIP of the files works too, and **Use sample evidence** creates a case in one click. **Download sample evidence** gives a working set to copy.
 
 | Evidence | Format | Required fields |
@@ -82,13 +82,13 @@ File names don't matter; the columns do. A ZIP of the files works too, and **Use
 | File records | CSV | `path, sha256, si_created, fn_created` |
 | Threat list | CSV | `value, label` |
 
-The result shows what happened, how to fix it, and which checks had no input. Each fix step has PowerShell commands to copy, a check, and a tick box saved with the case. These commands are for a person to run; ARGUS's own fixes are listed below under what it does after a case is filed.
+The result shows what happened, how to fix it, and which checks had no input. Each fix step has PowerShell commands to copy, a check, and a tick box saved with the case. These commands are for a person to run; HACKSMITH's own fixes are listed below under what it does after a case is filed.
 
 ## Safeguards
 
 - Uploaded evidence is stored unmodified in a new case and is never overwritten.
 
-- No other website can call ARGUS or show it in a frame, and Windows commands always use Windows' own PowerShell.
+- No other website can call HACKSMITH or show it in a frame, and Windows commands always use Windows' own PowerShell.
 - Evidence is hashed before and after; a change withholds the report.
 - Report and trace writes into `evidence/` are refused.
 - Claude can only pick known tools, and every check must run before the report.

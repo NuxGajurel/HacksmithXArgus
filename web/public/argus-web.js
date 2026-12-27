@@ -1,4 +1,4 @@
-// The website's side of the interface. On a computer that runs ARGUS, calls go to that ARGUS.
+// The website's side of the interface. On a computer that runs HACKSMITH, calls go to that HACKSMITH.
 // Anywhere else, nothing is sent: this answers them itself from one recorded run of the made-up demo case.
 {
   const real = window.fetch.bind(window), PACE = 700, CASE = "DEMO-001";

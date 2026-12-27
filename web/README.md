@@ -1,11 +1,11 @@
-# ARGUS website
+# HACKSMITH website
 
 A Next.js site for Vercel: the homepage, sign-in, plans and signed licences. It never scans, and it never receives cases or evidence. It keeps no state, so Vercel can run as many copies as it needs.
 
 | Path | Use |
 |---|---|
 | `/` | Homepage: features, how it works, pricing and the download |
-| `/demo` | The real ARGUS interface. Visitors get a recorded run of the made-up demo case, because a website can't look inside their computer |
+| `/demo` | The real HACKSMITH interface. Visitors get a recorded run of the made-up demo case, because a website can't look inside their computer |
 | `/upgrade` | Clerk's sign-in, plan and checkout |
 | `POST /v1/license` | Checks a Clerk session and returns a signed licence, valid 7 days |
 | `/healthz` | `{"ok":true,"accounts":true}` once every setting is in place |
@@ -18,9 +18,11 @@ A Next.js site for Vercel: the homepage, sign-in, plans and signed licences. It 
 
 `public/hacksmith-chrome.zip` is the packaged HACKSMITH extension. To offer a newer one, replace that file with the `store/HACKSMITH.zip` made by `npm run package` in the extension's project.
 
+The **Add to Chrome** button is in `app/chrome.jsx`. Once the extension is in the Chrome Web Store, set `NEXT_PUBLIC_CHROME_STORE_URL` to its store page and build again: the button then opens the store and the manual steps disappear.
+
 ## Use it on this computer for real
 
-Start ARGUS (`py argus.py`), set `ARGUS_ENGINE` in `.env.local` to its address, such as `http://127.0.0.1:8766`, then run `npm run build` and `npm run local`. The site then checks and fixes this computer, just like the app. It only answers a browser on this same computer. Never set `ARGUS_ENGINE` on Vercel; it is ignored there.
+Start HACKSMITH (`py argus.py`), set `ARGUS_ENGINE` in `.env.local` to its address, such as `http://127.0.0.1:8766`, then run `npm run build` and `npm run local`. The site then checks and fixes this computer, just like the app. It only answers a browser on this same computer. Never set `ARGUS_ENGINE` on Vercel; it is ignored there.
 
 ## Connect Clerk
 
@@ -49,7 +51,7 @@ Then open `/healthz`, set `cloudUrl` in `../desktop/config.json` to the site's a
 
 - Clerk's `pk_test_` keys are for development. Real customers need a production Clerk instance, which needs your own domain.
 - Vercel's free Hobby plan is for personal or non-commercial use only. Move to Pro before charging customers.
-- Put the installer on GitHub Releases as `ARGUS-Setup.exe` and set `DOWNLOAD_URL` to `https://github.com/YOU/REPO/releases/latest/download/ARGUS-Setup.exe`. That link always gives the newest version. It is over Vercel's 100 MB upload limit on Hobby.
+- Put the installer on GitHub Releases as `HACKSMITH-Setup.exe` and set `DOWNLOAD_URL` to `https://github.com/YOU/REPO/releases/latest/download/HACKSMITH-Setup.exe`. That link always gives the newest version. It is over Vercel's 100 MB upload limit on Hobby.
 
 ## Add a Pro feature
 

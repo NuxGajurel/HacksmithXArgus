@@ -1,4 +1,4 @@
-"""ARGUS MCP server (FastMCP). Lets Claude Code drive the investigation.
+"""HACKSMITH MCP server (FastMCP). Lets Claude Code drive the investigation.
 Tool names are namespaced the way TRUDI does it: hash_*, ez_*, vol_*, net_*, ..."""
 from fastmcp import FastMCP
 

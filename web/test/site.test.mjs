@@ -14,11 +14,23 @@ test("the site only reaches an engine on this computer, and never from Vercel or
 test("the website shows the same interface as the app", { skip: !existsSync(at("../../dashboard.html")) }, () => {
   for (const [name, text] of Object.entries(split(readFileSync(at("../../dashboard.html"), "utf8")))) assert.equal(readFileSync(at(`../public/${name}`), "utf8"), text, `${name} is out of date: run npm run sync`);
   assert.equal(readFileSync(at("../public/stage.js"), "utf8"), readFileSync(at("../../stage.js"), "utf8"));
+  assert.equal(readFileSync(at("../lib/auth.jsx"), "utf8"), readFileSync(at("../../desktop/src/auth.jsx"), "utf8"));
 });
 test("the Chrome extension on offer is a complete package", () => {
-  const zip = readFileSync(at("../public/hacksmith-chrome.zip")), page = readFileSync(at("../app/page.jsx"), "utf8");
+  const zip = readFileSync(at("../public/hacksmith-chrome.zip")), page = readFileSync(at("../app/chrome.jsx"), "utf8");
   assert.ok(page.includes('href="/hacksmith-chrome.zip"') && zip.subarray(0, 4).toString("latin1") === "PK\x03\x04");
   for (const name of ["manifest.json", "background.js", "popup.html", "warning.html"]) assert.ok(zip.includes(name), name);
+});
+test("the theme script is the only fixed script allowed on the account pages, and it works", async () => {
+  const { THEME, THEME_HASH } = await import("../lib/theme.mjs"), { createHash } = await import("node:crypto"), { runInNewContext } = await import("node:vm");
+  assert.equal(THEME_HASH, `'sha256-${createHash("sha256").update(THEME).digest("base64")}'`);
+  const proxy = readFileSync(at("../proxy.js"), "utf8");
+  for (const path of ["/upgrade/", "/account/", "/sign-in/", "/sign-up/"]) assert.ok(proxy.includes(`"${path}:path*"`), path);
+  for (const [saved, dark, want] of [["dark", false, "dark"], ["light", true, "light"], [null, true, "dark"], ["<x>", false, "light"]]) {
+    const dataset = {}, box = { matchMedia: () => ({ matches: dark, addEventListener() {} }), document: { documentElement: { dataset } }, localStorage: { getItem: () => saved }, addEventListener() {}, dispatchEvent() {}, Event }; box.window = box;
+    runInNewContext(THEME.replace("siteTheme();m", "window.siteTheme();m").replace(",siteTheme);addEventListener", ",window.siteTheme);addEventListener").replace('"storage",siteTheme', '"storage",window.siteTheme'), box);
+    assert.equal(dataset.theme, want);
+  }
 });
 test("the demo is one complete run and names no real computer", () => {
   const d = JSON.parse(readFileSync(at("../public/demo.json"), "utf8"));

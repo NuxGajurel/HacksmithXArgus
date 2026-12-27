@@ -1,4 +1,4 @@
-"""ARGUS - autonomous DFIR investigation agent (first draft).
+"""HACKSMITH - autonomous DFIR investigation agent (first draft).
 
 Director picks the phase and work order -> tools read evidence -> reviewer
 challenges every claim -> only reviewed claims reach the report.
@@ -268,7 +268,7 @@ PLAYBOOK = {
     "T1059.001": [("Preserve", "Capture memory from the host before stopping {s}.", "", "",
                    "Use a memory capture tool such as WinPmem or FTK Imager, and save to an external drive. Don't restart the computer first, because that erases memory.")],
     "T1071": [("Contain", "Isolate the host from the network and block {s} at the firewall.",
-               "New-NetFirewallRule -DisplayName 'ARGUS block {s}' -Direction Outbound -RemoteAddress {q} -Action Block",
+               "New-NetFirewallRule -DisplayName 'HACKSMITH block {s}' -Direction Outbound -RemoteAddress {q} -Action Block",
                "Get-NetTCPConnection -RemoteAddress {q} -ErrorAction SilentlyContinue", "Unplug the network or isolate the host in your security tool. The check should return nothing."),
               ("Contain", "Search other machines for connections to {s}.", "Get-NetTCPConnection -RemoteAddress {q} -ErrorAction SilentlyContinue", "",
                "Run this on each machine, and search firewall logs for older connections.")],
@@ -317,7 +317,7 @@ def resolve(findings):
         elif f["verdict"] == "UNCERTAIN":
             step(STAGES[5], f"Get firewall, proxy or packet records for {subj} to measure data sent." if f["technique"] == "T1041" else f"Collect more evidence on: {f['title']}.", f["id"])
     for f in accepted:
-        step(STAGES[6], "Collect fresh evidence from the host and upload it as a new case.", f["id"], note="The fix worked if ARGUS no longer reports these findings in the new evidence.")
+        step(STAGES[6], "Collect fresh evidence from the host and upload it as a new case.", f["id"], note="The fix worked if HACKSMITH no longer reports these findings in the new evidence.")
     return sorted(steps.values(), key=lambda s: STAGES.index(s["stage"]))
 
 
@@ -454,7 +454,7 @@ def report(d):
     if d["story"]:
         L += ["", "## What happened", ""] + [f"- {s['when'] or 'Time not recorded'}: {s['what']} ({s['finding']}, {s['verdict'].lower()})" for s in d["story"]]
     if d["plan"]:
-        L += ["", "## How to fix it", "", "Standard response steps for the findings. ARGUS does not carry them out; an analyst should approve each one.", ""]
+        L += ["", "## How to fix it", "", "Standard response steps for the findings. HACKSMITH does not carry them out; an analyst should approve each one.", ""]
         for i, p in enumerate(d["plan"], 1):
             L += [f"{i}. {p['stage']}: {p['action']} ({', '.join(p['findings'])})"]
             for label, cmd in (("Do", p["how"]), ("Check", p["check"])):
@@ -516,7 +516,7 @@ def make_home():
 
 
 def overview():
-    """What ARGUS did across every case, newest first, and how the checks of this computer went over time."""
+    """What HACKSMITH did across every case, newest first, and how the checks of this computer went over time."""
     logs = {c: ACT.load(c) for c in case_names()}
     events = sorted(({**e, "case": c} for c, d in logs.items() for e in d["log"]), key=lambda e: e["at"], reverse=True)
     checks = sorted((h for d in logs.values() for h in d.get("history", [])), key=lambda h: h["at"], reverse=True)
@@ -611,7 +611,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")  # no other website may put ARGUS in a hidden frame and steal clicks
+        self.send_header("X-Frame-Options", "DENY")  # no other website may put HACKSMITH in a hidden frame and steal clicks
         self.send_header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
@@ -725,5 +725,5 @@ if __name__ == "__main__":
             httpd = Server(("127.0.0.1", PORT), Handler)
         except OSError:
             sys.exit(f"Port {PORT} is in use. Stop the other copy, or set PORT to another number.")
-        print(f"ARGUS dashboard: http://localhost:{PORT}", flush=True)
+        print(f"HACKSMITH dashboard: http://localhost:{PORT}", flush=True)
         httpd.serve_forever()

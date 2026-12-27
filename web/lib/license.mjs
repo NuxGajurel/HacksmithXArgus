@@ -27,7 +27,7 @@ export function createIssuer(env) {
       });
       if (!state.isAuthenticated) return reply({ error: "Sign in again." }, 401);
       const auth = state.toAuth(), from = auth.sessionClaims.azp;
-      if (from && from !== APP) return reply({ error: "Sign in from the ARGUS app." }, 401); // native sign-ins may carry no origin
+      if (from && from !== APP) return reply({ error: "Sign in from the HACKSMITH app." }, 401); // native sign-ins may carry no origin
       const now = Math.floor(Date.now() / 1000), plan = auth.has({ plan: "pro" }) ? "pro" : "free";
       return reply({ license: signLicense({ v: 1, sub: auth.userId, plan, features: PLANS[plan], iat: now, exp: now + 7 * DAY }, key) });
     } catch (e) {

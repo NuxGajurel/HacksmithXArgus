@@ -14,9 +14,9 @@ export function reportHtml(name, trace, acts, now = new Date()) {
     if (no) S.push(`<p>${no} other ${no === 1 ? "claim was" : "claims were"} rejected because the evidence didn't support ${no === 1 ? "it" : "them"}.</p>`);
   }
   if (trace.not_checked?.length) S.push(`<h2>Not checked</h2><ul>${trace.not_checked.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`);
-  if (acts.log?.length) S.push(`<h2>What ARGUS did</h2><table>${acts.log.slice(-60).map(e => `<tr><td class="t">${time(e.at)}</td><td>${esc(e.text)}</td></tr>`).join("")}</table>`);
+  if (acts.log?.length) S.push(`<h2>What HACKSMITH did</h2><table>${acts.log.slice(-60).map(e => `<tr><td class="t">${time(e.at)}</td><td>${esc(e.text)}</td></tr>`).join("")}</table>`);
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(name)}</title><style>
 body{font:10.5pt/1.5 "Segoe UI",sans-serif;color:#181715;margin:0}header{border-bottom:3pt solid #f6c500;padding-bottom:10pt}h1{font-size:21pt;margin:0}h2{font-size:13pt;margin:20pt 0 5pt;break-after:avoid}h3{font-size:11pt;margin:10pt 0 0;break-after:avoid}
 p{margin:4pt 0}.dim{color:#5c5852}.said{white-space:pre-wrap;background:#f1efeb;padding:8pt 10pt}section{break-inside:avoid}table{border-collapse:collapse;width:100%;margin-top:6pt}th,td{text-align:left;vertical-align:top;padding:5pt 8pt 5pt 0;border-bottom:.5pt solid #c6c2ba;overflow-wrap:anywhere}tr{break-inside:avoid}.t{white-space:nowrap}</style></head>
-<body><header><h1>${name === "MY-COMPUTER" ? "Computer check" : "Case " + esc(name)}</h1><p class="dim">Prepared by ARGUS, ${time(now.toISOString())}</p></header>${S.join("")}</body></html>`;
+<body><header><h1>${name === "MY-COMPUTER" ? "Computer check" : "Case " + esc(name)}</h1><p class="dim">Prepared by HACKSMITH, ${time(now.toISOString())}</p></header>${S.join("")}</body></html>`;
 }

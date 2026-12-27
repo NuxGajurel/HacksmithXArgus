@@ -1,4 +1,4 @@
-// Checks a licence signed by the ARGUS website. Works offline until it runs out.
+// Checks a licence signed by the HACKSMITH website. Works offline until it runs out.
 import { createPublicKey, verify } from "node:crypto";
 
 export const FREE = Object.freeze({ plan: "free", features: Object.freeze([]), until: 0 });

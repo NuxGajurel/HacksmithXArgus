@@ -1,4 +1,4 @@
-// 3D scene: the ARGUS guide with either one model per finding, in attack order, or a turntable with one model per computer check.
+// 3D scene: the HACKSMITH guide with either one model per finding, in attack order, or a turntable with one model per computer check.
 import * as T from "./vendor/three.module.js";
 
 const NAMES = {"T1110": "Password guessed", "T1059.001": "Hidden script", "T1071": "Suspicious contact", "T1543.003": "Backdoor service",
@@ -7,7 +7,7 @@ const NAMES = {"T1110": "Password guessed", "T1059.001": "Hidden script", "T1071
   "T1486": "Files locked", "T1204": "Strange program", "T1586": "Fake messages", "T1219": "Remote control", "T0000": "Something odd"};
 const css = n => new T.Color(getComputedStyle(document.documentElement).getPropertyValue(n).trim());
 
-export function createStage(host, labels, onPick, onPoke = () => {}) {
+export function createStage(host, labels, onPick, onPoke = () => {}, small = false) {   // small: a tighter circle, for a narrow space
   const still = matchMedia("(prefers-reduced-motion: reduce)"), isDark = () => document.documentElement.dataset.theme === "dark";
   const renderer = new T.WebGLRenderer({antialias: true, alpha: true});   // throws when WebGL is missing
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -23,7 +23,7 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
   scene.add(sun);
 
   let C, nodes = [], guide, path, dot, floor, computer, active = null, talking = false, list = [], yaw = 0, focusX = 0, home = null, visible = true;
-  let ring = document.body.classList.contains("v-home"), spin = -.5, speed = 0, sweep, sparks = [], before = {};   // the turntable
+  let ring = small || document.body.classList.contains("v-home"), spin = -.5, speed = 0, sweep, sparks = [], before = {};   // the turntable
   let mood = "", react = null, pokes = [], over = null, ptr = null, seenAt = performance.now(), asleep = false;   // what the robot feels, and where the person is
   const mat = (color, o = {}) => new T.MeshStandardMaterial({color, roughness: .55, metalness: .05, ...o});
   const add = (g, geo, m, x = 0, y = 0, z = 0) => {const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o};
@@ -175,7 +175,7 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
   }
 
   const size = () => {const w = host.clientWidth, h = host.clientHeight; if (w && h) {renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix()}};
-  new ResizeObserver(size).observe(host);
+  const sized = new ResizeObserver(size); sized.observe(host);
   new IntersectionObserver(e => {visible = e[0].isIntersecting}).observe(host);
   addEventListener("themechange", rebuild);
   // ---- the person: the robot watches the pointer, and both it and the models can be clicked ----
@@ -208,7 +208,9 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
   });
 
   const v = new T.Vector3(), clock0 = performance.now(); let prev = 0, drawn = 0;
+  let ended = false;
   function frame(now) {
+    if (ended) return;
     requestAnimationFrame(frame);
     if (!visible || !guide || !document.hasFocus() && now - drawn < 45) return;   // in the background, about 20 frames a second is plenty
     drawn = now;
@@ -226,6 +228,7 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
     const {head, eyes, smile, mouth, arms, tip} = guide.parts, ease = (o, k, to, by = .1) => {o[k] += (to - o[k]) * pace(by)}, wave = (f, a) => calm ? 0 : Math.sin(t * f) * a;
     if (look && !from) {over = under(look); canvas.style.cursor = over ? "pointer" : "grab"; look = null}
     if (react && now - react.at > react.ms) react = null;
+    const hide = mood === "hide"; if (hide) react = null;
     const doing = react?.kind, k = react ? (now - react.at) / react.ms : 0;
     if (!asleep && !talking && !mood && !on && now - seenAt > 45_000) asleep = true;
     if (talking || mood || on) asleep = false;
@@ -234,6 +237,7 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
     if (react && doing !== "nod") gx = 0;   // faces the person while greeting them
     else if (on && ring) {gx = .5; gy = .16}
     else if (on) gx = Math.min(.75, .35 + (on.g.position.x + 5.7) * .05);
+    else if (hide) gx = 0;
     else if (mood === "scan") {gx = wave(1.7, .55); gy = .08}
     else if (asleep) {gx = 0; gy = .34}
     else if (!calm && ptr && now - ptr.at < 5000) {
@@ -251,19 +255,20 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
     eyes.forEach((e, i) => {
       e.visible = !joy; const side = i ? .24 : -.24, spin = doing === "dizzy" && !calm;
       e.position.x = side + (spin ? Math.cos(t * 12) * .05 : head.rotation.y * .05); e.position.y = .08 + (spin ? Math.sin(t * 12) * .05 : -head.rotation.x * .06);
-      const wide = mood === "listen" || over === "guide" ? 1.3 : 1, shut = asleep || !calm && t % 4.2 < .12;
+      const wide = mood === "listen" || over === "guide" ? 1.3 : 1, shut = asleep || hide || !calm && t % 4.2 < .12;
       e.scale.x = wide; e.scale.y = shut ? .1 : mood === "alert" ? .62 : wide;
     });
     mouth.scale.x = talking ? (calm ? 2 : 1.4 + Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3)) * 3.2) : joy ? 1.9 : mood === "listen" || asleep ? .55 : 1;
-    ease(arms[1].rotation, "z", doing === "wave" ? 2.45 + wave(14, .4) : doing === "dance" ? 1.6 + wave(12, .7) : doing === "hop" ? 1.9 : on ? 1.45 : talking ? .8 + wave(3, .15) : .35, react ? .28 : .08);
-    ease(arms[0].rotation, "z", doing === "dance" ? -1.6 + wave(12, .7) : doing === "hop" ? -1.9 : mood === "listen" ? -2.5 : -.35, react ? .28 : .08);
+    arms.forEach((a, i) => {ease(a.rotation, "x", hide ? -2.5 : 0, .16); ease(a.scale, "y", hide ? 1.95 : 1, .16); ease(a.scale, "x", hide ? 1.7 : 1, .16)});   // both hands over its eyes
+    ease(arms[1].rotation, "z", hide ? -.36 : doing === "wave" ? 2.45 + wave(14, .4) : doing === "dance" ? 1.6 + wave(12, .7) : doing === "hop" ? 1.9 : on ? 1.45 : talking ? .8 + wave(3, .15) : .35, react ? .28 : .08);
+    ease(arms[0].rotation, "z", hide ? .36 : doing === "dance" ? -1.6 + wave(12, .7) : doing === "hop" ? -1.9 : mood === "listen" ? -2.5 : -.35, react ? .28 : .08);
     tip.scale.setScalar(!calm && (talking || mood === "listen" || mood === "scan") ? 1.25 + Math.sin(t * 8) * .25 : 1);
     tip.material.color.copy(mood === "alert" ? C.v.CONFIRMED : C.accent);
     const aim = solo ? guide.position.x : wide ? (on ? on.g.position.x * .08 : 0) : (on ? on.g.position.x : -3.6);
     const shape = `${solo}${wide}`; focusX = home === shape ? focusX + (aim - focusX) * pace(.05) : aim; home = shape;   // changing screens never starts with an empty view
-    const dist = wide ? Math.max(11.2, 7.3 / (Math.tan(T.MathUtils.degToRad(16)) * cam.aspect)) : solo ? Math.max(8.8, 5.9 / (Math.tan(T.MathUtils.degToRad(16)) * cam.aspect)) : 11;
+    const dist = wide ? Math.max(11.2, 7.3 / (Math.tan(T.MathUtils.degToRad(16)) * cam.aspect)) : solo ? Math.max(small ? 7.2 : 8.8, (small ? 2.75 : 5.9) / (Math.tan(T.MathUtils.degToRad(16)) * cam.aspect)) : 11;
     if (ring) yaw *= .9;
-    cam.position.set(focusX + Math.sin(yaw) * dist, 3.9, Math.cos(yaw) * dist); cam.lookAt(focusX, ring ? .72 : 1.05, 0); cam.updateMatrixWorld();
+    cam.position.set(focusX + Math.sin(yaw) * dist, 3.9, Math.cos(yaw) * dist); cam.lookAt(focusX, ring ? small ? 1.1 : .72 : 1.05, 0); cam.updateMatrixWorld();
     const w = host.clientWidth, h = host.clientHeight;
     nodes.forEach((n, i) => {
       const up = ring ? n.front < 0 : i % 2;   // back row is labelled above, front row below
@@ -274,7 +279,7 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
     });
     renderer.render(scene, cam);
   }
-  const RX = 4.7, RZ = 2.1;
+  const RX = small ? 1.95 : 4.7, RZ = small ? 1.9 : 2.1;
   function turntable() {
     path = dot = null; computer.visible = false;
     const pts = [...Array(48)].map((_, i) => new T.Vector3(Math.sin(i / 24 * Math.PI) * RX, .03, Math.cos(i / 24 * Math.PI) * RZ - .2));
@@ -315,6 +320,8 @@ export function createStage(host, labels, onPick, onPoke = () => {}) {
   return {
     show(findings, table = false) {const key = JSON.stringify([table, findings.map(f => [f.id, f.verdict, f.technique, f.title, f.state])]); ring = table; if (key !== this.key) {this.key = key; list = findings; rebuild()}},
     focus(id) {active = id}, hold(id) {held = id}, talk(on) {talking = on}, mood(m) {mood = m}, poke,
+    watch(x, y) {ptr = {x, y, at: performance.now()}; awake()},
+    stop() {ended = true; sized.disconnect(); removeEventListener("themechange", rebuild); free(world); renderer.dispose(); canvas.remove()},
     act(kind) {awake(); start(kind, kind === "dance" ? 4 : 1.9)}
   };
 }

@@ -18,7 +18,7 @@ STEPS = {
     "scan": ("Remove", "Run a full virus scan.", "In Windows: open Windows Security, Virus & threat protection, Scan options, Full scan."),
     "twostep": ("Recover", "Turn on two-step verification.", "An authenticator app or passkey is safer than text messages."),
     "police": ("Recover", "Report it to the police or your country's cybercrime service.", "Bring your screenshots and the times."),
-    "help": ("Settle open questions", "If this is a work device, tell your IT team. They can add computer records as a new case.", "With records, ARGUS can check whether what you saw was really an attack.")}
+    "help": ("Settle open questions", "If this is a work device, tell your IT team. They can add computer records as a new case.", "With records, HACKSMITH can check whether what you saw was really an attack.")}
 
 # id: technique, title, what it can mean, innocent explanation, steps, pattern
 SIGNS = {

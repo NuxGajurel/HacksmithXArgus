@@ -1,9 +1,9 @@
 {
   "name": "argus-desktop",
-  "productName": "ARGUS",
-  "version": "0.2.3",
+  "productName": "HACKSMITH",
+  "version": "0.3.3",
   "description": "Checks this computer for break-ins and viruses, and fixes what it finds.",
-  "author": "ARGUS",
+  "author": "HACKSMITH",
   "private": true,
   "main": "dist/main.cjs",
   "scripts": {
@@ -24,7 +24,7 @@
   },
   "build": {
     "appId": "app.argus.desktop",
-    "productName": "ARGUS",
+    "productName": "HACKSMITH",
     "files": [
       "dist/**",
       "config.json",
@@ -41,7 +41,7 @@
     },
     "protocols": [
       {
-        "name": "ARGUS",
+        "name": "HACKSMITH",
         "schemes": [
           "argus-app"
         ]
@@ -58,7 +58,7 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "ARGUS-Setup-${version}.${ext}"
+      "artifactName": "HACKSMITH-Setup-${version}.${ext}"
     }
   },
   "type": "module",
