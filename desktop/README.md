@@ -26,7 +26,7 @@ Installed copies look at `updateUrl` in `config.json` when they start, every 6 h
 To release a new version:
 
 1. Raise `version` in `package.json` and build the installer.
-2. Run `node release.mjs path/to/HACKSMITH-Setup.exe "What changed"`. It signs the version, size and SHA-256, and writes `web/public/update.json`. Set `DOWNLOAD_URL` first if the installer is on GitHub Releases.
+2. Run `node release.mjs path/to/HACKSMITH-Setup.exe "What changed"`. It signs the version, size and SHA-256, and writes `web/public/update.json`. The app downloads it from the website's `/download`, which forwards to the website's `DOWNLOAD_URL`.
 3. Upload the installer, then build and deploy the website.
 
 - The signing key is in `.env.local`. Back it up and keep it private. Without it, installed copies can't be updated; anyone who has it can publish updates.

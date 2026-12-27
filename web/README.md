@@ -47,10 +47,18 @@ Start HACKSMITH (`py argus.py`), set `ARGUS_ENGINE` in `.env.local` to its addre
 
 Copy the values from `.env.local`; that file is never uploaded. After changing a setting, deploy again.
 
-Then open `/healthz`, set `cloudUrl` in `../desktop/config.json` to the site's address, and build the desktop app again.
+Leave out `ARGUS_ENGINE` and `INSTALLER_FILE`; they only work on your own computer. `DOWNLOAD_URL` can wait: until it is set, the homepage says the download isn't out yet.
+
+Then:
+
+1. Open `/healthz` on the new address. It should say `"accounts":true`. Sign in on the site to check Clerk accepts the address.
+2. In `../desktop/config.json`, set `cloudUrl` to the address and `updateUrl` to the address plus `/update.json`. Raise the version and build the installer.
+3. Publish the installer (below), set `DOWNLOAD_URL`, run `node release.mjs` in `../desktop`, commit `public/update.json` and deploy again.
 
 - Clerk's `pk_test_` keys are for development. Real customers need a production Clerk instance, which needs your own domain.
 - Vercel's free Hobby plan is for personal or non-commercial use only. Move to Pro before charging customers.
+- The installer's repository must be public, or visitors get a 404. If the code is private, make a second, public repository that holds only the installer.
+- `/download` forwards to `DOWNLOAD_URL`, and the app's updates use it too. Upload a new installer and deploy its `update.json` together: the app refuses a file that doesn't match.
 - Put the installer on GitHub Releases as `HACKSMITH-Setup.exe` and set `DOWNLOAD_URL` to `https://github.com/YOU/REPO/releases/latest/download/HACKSMITH-Setup.exe`. That link always gives the newest version. It is over Vercel's 100 MB upload limit on Hobby.
 
 ## Add a Pro feature

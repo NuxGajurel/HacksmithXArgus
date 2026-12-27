@@ -52,3 +52,12 @@ test("the connection passes calls to the engine beside it, and nothing at all fo
     assert.equal(got.length, 1);
   } finally { fake.close(); delete process.env.ARGUS_ENGINE; }
 });
+test("in public the download, also the app's updates, comes from the public link", async () => {
+  const { GET } = await import("../app/download/route.js"), get = () => GET(new Request("https://x.vercel.app/download", { headers: { host: "x.vercel.app" } }));
+  assert.equal(get().status, 404);
+  try {
+    process.env.DOWNLOAD_URL = "https://github.com/a/b/releases/latest/download/HACKSMITH-Setup.exe";
+    assert.deepEqual([get().status, get().headers.get("location")], [302, process.env.DOWNLOAD_URL]);
+    process.env.DOWNLOAD_URL = "http://evil.example/x.exe"; assert.equal(get().status, 404);
+  } finally { delete process.env.DOWNLOAD_URL; }
+});
